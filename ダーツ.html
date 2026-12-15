@@ -48,8 +48,11 @@
     .board-stage {
       position: relative;
       width: 100%;
-      max-width: 390px;
+      max-width: min(380px, 84vw, 44dvh);
+      min-width: 220px;
+      min-height: 220px;
       aspect-ratio: 1 / 1;
+      flex-shrink: 0;
       margin: 0 auto;
       touch-action: none;
       filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.65));
@@ -390,6 +393,25 @@
   </div>
 
   <script>
+    // 初期ルーレット項目とプリセット定義
+    const DEFAULT_SECTORS = [
+      '大吉',
+      '1回休み',
+      'おごり',
+      'もう1回',
+      'ラッキー',
+      '罰ゲーム'
+    ];
+
+    const PRESET_MEAL = [
+      'ラーメン',
+      'カレー',
+      '焼肉',
+      'お寿司',
+      '定食',
+      '自分が支払い'
+    ];
+
     // セクターごとの落ち着いた重厚な配色パレット（スレート・深紅・真鍮・深緑・鉄紺）
     const SECTOR_PALETTES = [
       { primary: '#6e2329', secondary: '#451418', text: '#f5ecec' }, // ディープレッド
@@ -1269,390 +1291,26 @@
 
     function resizeCanvas() {
       const rect = dom.boardStage.getBoundingClientRect();
-      const size = Math.max(240, Math.floor(Math.min(rect.width || 360, rect.height || 360)));
+      const fallbackSize = Math.max(
+        220,
+        Math.min(380, Math.floor(Math.min(window.innerWidth * 0.82, window.innerHeight * 0.42)))
+      );
+      const rawW = rect.width > 0 ? rect.width : fallbackSize;
+      const rawH = rect.height > 0 ? rect.height : fallbackSize;
+      const size = Math.max(220, Math.floor(Math.min(rawW, rawH)));
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
       canvasLogicalSize = size;
-      dom.canvas.width = Math.floor(size * dpr);
-      dom.canvas.height = Math.floor(size * dpr);
+      dom.canvas.width = Math.max(1, Math.floor(size * dpr));
+      dom.canvas.height = Math.max(1, Math.floor(size * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
     window.addEventListener('resize', resizeCanvas);
-
-    /**
-     * リアルな素材感のルーレットボードを描画する（黄色・白の同心円リング／的円は描画しない）
-     */
-    function drawDartboard(now) {
-      const size = canvasLogicalSize;
-      const cx = size / 2;
-      const cy = size / 2;
-      const boardRadius = size * 0.445;
-
-      ctx.save();
-
-      // 盤面全体の深いドロップシャドウ
-      const shadowGrad = ctx.createRadialGradient(cx, cy + size * 0.02, boardRadius * 0.7, cx, cy, size * 0.5);
-      shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
-      shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = shadowGrad;
-      ctx.beginPath();
-      ctx.arc(cx, cy + size * 0.015, size * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 重厚なブラッシュドメタル／ダークスレート外枠ベゼル
-      const bezelGrad = ctx.createLinearGradient(cx - boardRadius, cy - boardRadius, cx + boardRadius, cy + boardRadius);
-      bezelGrad.addColorStop(0, '#3f4652');
-      bezelGrad.addColorStop(0.5, '#1b1f26');
-      bezelGrad.addColorStop(1, '#2d333d');
-      ctx.fillStyle = bezelGrad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, boardRadius * 1.045, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(200, 164, 93, 0.25)';
-      ctx.lineWidth = Math.max(1, size * 0.003);
-      ctx.beginPath();
-      ctx.arc(cx, cy, boardRadius * 1.045, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // セクター描画（0番目が真上 -PI/2 に来るよう開始角を調整）
-      const count = appState.sectors.length;
-      const slice = (Math.PI * 2) / count;
-      const startOffset = -Math.PI / 2 - slice / 2;
-
-      for (let i = 0; i < count; i++) {
-        const a0 = startOffset + i * slice;
-        const a1 = a0 + slice;
-        const palette = SECTOR_PALETTES[i % SECTOR_PALETTES.length];
-        const isHighlighted =
-          appState.hitHighlight &&
-          appState.hitHighlight.sectorIndex === i &&
-          appState.hitHighlight.ringInfo.key !== 'miss';
-
-        // 中心から外周へわずかに暗くなる落ち着いたグラデーション（リング線なし）
-        const secGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, boardRadius);
-        if (isHighlighted) {
-          const pulse = 0.75 + 0.25 * Math.sin((now - appState.hitHighlight.startTime) * 0.014);
-          secGrad.addColorStop(0, palette.primary);
-          secGrad.addColorStop(1, `rgba(200, 164, 93, ${0.28 * pulse})`);
-        } else {
-          secGrad.addColorStop(0, palette.primary);
-          secGrad.addColorStop(0.65, palette.primary);
-          secGrad.addColorStop(1, palette.secondary);
-        }
-
-        ctx.fillStyle = secGrad;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, boardRadius, a0, a1);
-        ctx.closePath();
-        ctx.fill();
-
-        // 繊細なセクター仕切り線（落ち着いた真鍮・ダークメタル調）
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
-        ctx.lineWidth = Math.max(1, size * 0.003);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(a0) * boardRadius, cy + Math.sin(a0) * boardRadius);
-        ctx.stroke();
-
-        // 外周の極細目盛りティック（円環ではなく外縁の短い刻み線のみ）
-        const tickOuter = boardRadius * 0.995;
-        const tickInner = boardRadius * 0.955;
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
-        ctx.lineWidth = Math.max(1, size * 0.0035);
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a0) * tickInner, cy + Math.sin(a0) * tickInner);
-        ctx.lineTo(cx + Math.cos(a0) * tickOuter, cy + Math.sin(a0) * tickOuter);
-        ctx.stroke();
-
-        // セクターラベル描画
-        const midAngle = (a0 + a1) / 2;
-        const labelRadius = boardRadius * 0.58;
-        const lx = cx + Math.cos(midAngle) * labelRadius;
-        const ly = cy + Math.sin(midAngle) * labelRadius;
-
-        ctx.save();
-        ctx.translate(lx, ly);
-        let rot = midAngle + Math.PI / 2;
-        if (rot > Math.PI / 2 && rot < (Math.PI * 3) / 2) {
-          rot += Math.PI;
-        }
-        ctx.rotate(rot);
-
-        const fontSize = Math.max(10, Math.min(14.5, (boardRadius * 0.13) * (6 / Math.max(6, count * 0.85))));
-        ctx.font = `800 ${fontSize}px 'Noto Sans JP', 'Inter', sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = 'rgba(9, 11, 14, 0.85)';
-        const labelText = appState.sectors[i] || '';
-        const displayLabel = labelText.length > 7 ? `${labelText.slice(0, 6)}…` : labelText;
-        ctx.strokeText(displayLabel, 0, 0);
-
-        ctx.fillStyle = isHighlighted ? '#fef3c7' : palette.text;
-        ctx.fillText(displayLabel, 0, 0);
-        ctx.restore();
-      }
-
-      // 中心の重厚な金属ピボットキャップ（同心円・BULL文字は廃止）
-      const capRadius = Math.max(8, boardRadius * 0.065);
-      const capGrad = ctx.createRadialGradient(
-        cx - capRadius * 0.3,
-        cy - capRadius * 0.3,
-        capRadius * 0.1,
-        cx,
-        cy,
-        capRadius
-      );
-      capGrad.addColorStop(0, '#cbd5e1');
-      capGrad.addColorStop(0.55, '#475569');
-      capGrad.addColorStop(1, '#1e293b');
-
-      ctx.fillStyle = capGrad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, capRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // 控えめな左右エイムガイド（投擲前・チャージ中）
-      if (!appState.flight) {
-        const previewDrift = appState.currentDrift;
-        const previewR = boardRadius * 0.52;
-        const aimAngle = -Math.PI / 2 + previewDrift * 0.85;
-        const ax = cx + Math.cos(aimAngle) * previewR;
-        const ay = cy + Math.sin(aimAngle) * previewR;
-
-        ctx.save();
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.36)';
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([3, 4]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy + boardRadius * 1.05);
-        ctx.lineTo(ax, ay);
-        ctx.stroke();
-
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(ax, ay, Math.max(4.5, size * 0.015), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 着弾波紋エフェクト（落ち着いたメタル／ゴールドトーン）
-      if (appState.hitHighlight) {
-        const elapsed = now - appState.hitHighlight.startTime;
-        if (elapsed < appState.hitHighlight.durationMs) {
-          const progress = elapsed / appState.hitHighlight.durationMs;
-          const alpha = (1 - progress) * 0.65;
-          const hitX = cx + Math.cos(appState.hitHighlight.targetAngle || 0) * boardRadius * appState.hitHighlight.normR;
-          const hitY = cy + Math.sin(appState.hitHighlight.targetAngle || 0) * boardRadius * appState.hitHighlight.normR;
-
-          ctx.save();
-          ctx.strokeStyle =
-            appState.hitHighlight.ringInfo.key === 'miss'
-              ? `rgba(248, 113, 113, ${alpha})`
-              : `rgba(212, 175, 55, ${alpha})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(hitX, hitY, 6 + progress * 24, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        } else {
-          appState.hitHighlight = null;
-        }
-      }
-
-      ctx.restore();
-      return { cx, cy, boardRadius };
-    }
-
-    /**
-     * リアルな重みのある金属ダーツ（スチールチップ・タングステンバレル・シャフト・フライト）を描画する
-     */
-    function drawDartArrow(x, y, scale, tiltAngle, wobbleOffset = 0, shadowAlpha = 0.42) {
-      ctx.save();
-
-      // 盤面へ落ちるリアルな影
-      ctx.save();
-      ctx.translate(x + 7 * scale, y + 12 * scale);
-      ctx.rotate(tiltAngle);
-      ctx.scale(scale, scale);
-      ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 14, 6.5, 25, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 本体（着弾点 (x, y) が針先になるよう座標系を設計）
-      ctx.translate(x + wobbleOffset, y);
-      ctx.rotate(tiltAngle);
-      ctx.scale(scale, scale);
-
-      // スチールチップ（y=0 から y=-12）
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -12);
-      ctx.stroke();
-
-      // タングステンバレル（y=-12 から y=-34）
-      const barrelGrad = ctx.createLinearGradient(-4.5, -24, 4.5, -24);
-      barrelGrad.addColorStop(0, '#334155');
-      barrelGrad.addColorStop(0.35, '#cbd5e1');
-      barrelGrad.addColorStop(0.7, '#64748b');
-      barrelGrad.addColorStop(1, '#1e293b');
-      ctx.fillStyle = barrelGrad;
-      ctx.beginPath();
-      ctx.roundRect(-4.2, -34, 8.4, 22, 2);
-      ctx.fill();
-
-      // グリップ刻み
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.1;
-      for (let gy = -30; gy <= -16; gy += 3.5) {
-        ctx.beginPath();
-        ctx.moveTo(-3.4, gy);
-        ctx.lineTo(3.4, gy);
-        ctx.stroke();
-      }
-
-      // アルミ／ブラックシャフト（y=-34 から y=-48）
-      ctx.fillStyle = '#18181b';
-      ctx.fillRect(-1.8, -48, 3.6, 14);
-
-      // フライト（落ち着いたバーガンディ＆マットゴールド）
-      ctx.fillStyle = '#7f1d1d';
-      ctx.strokeStyle = '#d4af37';
-      ctx.lineWidth = 1;
-
-      // 左羽
-      ctx.beginPath();
-      ctx.moveTo(-1.8, -46);
-      ctx.lineTo(-13.5, -56);
-      ctx.lineTo(-10.5, -66);
-      ctx.lineTo(-1.8, -60);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // 右羽
-      ctx.beginPath();
-      ctx.moveTo(1.8, -46);
-      ctx.lineTo(13.5, -56);
-      ctx.lineTo(10.5, -66);
-      ctx.lineTo(1.8, -60);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // 中心スパイン
-      ctx.fillStyle = '#d4af37';
-      ctx.fillRect(-1, -65, 2, 19);
-
-      ctx.restore();
-    }
-
-    /**
-     * メインアニメーションループ
-     */
-    function renderLoop(now) {
-      const { cx, cy, boardRadius } = drawDartboard(now);
-
-      // 1. 飛行中のダーツ描画＆更新（左右ズレによる横カーブ軌道）
-      if (appState.flight) {
-        const f = appState.flight;
-        const rawT = Math.min(1, (now - f.startTime) / f.durationMs);
-        const easedT = 1 - Math.pow(1 - rawT, 2.3);
-
-        const linearX = f.startX + (f.endX - f.startX) * easedT;
-        const curveX = Math.sin(rawT * Math.PI) * (f.curveBendX || 0);
-        const curNormX = linearX + curveX;
-        const curNormY = f.startY + (f.endY - f.startY) * easedT;
-
-        const arcLift = Math.sin(rawT * Math.PI) * 0.16;
-        const px = cx + curNormX * boardRadius;
-        const py = cy + (curNormY - arcLift) * boardRadius;
-
-        const scale = 1.48 * (1 - easedT) + 0.95 * easedT;
-
-        const wobble = Math.sin(rawT * Math.PI * 5) * 4.5 * (1 - easedT * 0.7) * f.spinDir;
-        const tilt =
-          (f.drift || 0) * 0.35 * (1 - easedT * 0.5) +
-          Math.sin(rawT * Math.PI * 3) * 0.16 * (1 - easedT * 0.6);
-
-        drawDartArrow(px, py, scale, tilt, wobble, 0.25 + easedT * 0.2);
-
-        if (rawT >= 1) {
-          handleDartHit(f);
-        }
-      }
-
-      // 2. 着弾後のダーツ（ブルブル震え＆わずかなバウンド）描画
-      if (appState.landedDart) {
-        const d = appState.landedDart;
-        const elapsed = now - d.hitTime;
-        const damp = Math.exp(-elapsed * 0.0085);
-        const vibrate = Math.sin(elapsed * 0.075) * 3.2 * damp;
-        const bounceR = d.normR + Math.sin(elapsed * 0.045) * d.bounceAmp * damp;
-
-        const lx = cx + Math.cos(d.angle) * boardRadius * bounceR;
-        const ly = cy + Math.sin(d.angle) * boardRadius * bounceR;
-
-        // 刺さった角度に合わせて少し斜めに表現
-        const stuckTilt = Math.cos(d.angle) * 0.35 + Math.sin(elapsed * 0.06) * 0.06 * damp;
-        drawDartArrow(lx, ly, 0.92, stuckTilt, vibrate, 0.42);
-      }
-
-      requestAnimationFrame(renderLoop);
-    }
-
-    // --- 7. 項目編集モーダル制御 ---
-    let draftSectors = [];
-
-    function openEditorModal() {
-      draftSectors = [...appState.sectors];
-      dom.editorErrorMsg.classList.add('hidden');
-      renderDraftSectorList();
-      dom.editorModal.classList.remove('hidden');
-    }
-
-    function closeEditorModal() {
-      dom.editorModal.classList.add('hidden');
-    }
-
-    function renderDraftSectorList() {
-      dom.sectorListContainer.innerHTML = '';
-
-      draftSectors.forEach((label, index) => {
-        const palette = SECTOR_PALETTES[index % SECTOR_PALETTES.length];
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2';
-
-        const colorDot = document.createElement('span');
-        colorDot.className = 'w-3.5 h-3.5 rounded-full shrink-0 border border-white/25';
-        colorDot.style.backgroundColor = palette.primary;
-
-        const numBadge = document.createElement('span');
-        numBadge.className = 'text-[11px] font-bold text-slate-400 w-5 text-center shrink-0';
-        numBadge.textContent = `${index + 1}`;
-
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.value = label;
-        input.maxLength = 16;
-        input.placeholder = `項目 ${index + 1}`;
-        input.className =
-          'flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none rounded-lg px-2.5 py-1.5 text-sm font-bold text-white';
-        input.addEventListener('input', (e) => {
-          draftSectors[index] = e.target.value;
-        });
+    window.addEventListener('orientationchange', () => {
+      resizeCanvas();
+      setTimeout(resizeCanvas, 120);
+    });
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
@@ -1728,14 +1386,25 @@
     });
 
     // --- 初期化 ---
-    window.addEventListener('load', () => {
+    function initBoardApp() {
       resizeCanvas();
       updateSoundButtonUI();
       updateSensorBadgeUI();
       setPowerMeter(0);
       setDriftIndicator(0);
-      requestAnimationFrame(renderLoop);
-    });
+      if (!initBoardApp._loopStarted) {
+        initBoardApp._loopStarted = true;
+        requestAnimationFrame(renderLoop);
+      }
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      initBoardApp();
+      requestAnimationFrame(resizeCanvas);
+    } else {
+      window.addEventListener('DOMContentLoaded', initBoardApp);
+      window.addEventListener('load', initBoardApp);
+    }
   </script>
 </body>
 </html>
