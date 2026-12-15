@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ピンボール・レール抽選ゲーム</title>
+<title>ピンボール・ポケット抽選</title>
 <style>
   * {
     box-sizing: border-box;
@@ -435,7 +435,7 @@
     y: 420,
     vx: 0,
     vy: 0,
-    radius: 22,
+    radius: 16,
     angle: 0,
     vAngle: 0
   };
@@ -468,11 +468,11 @@
 
   function getLayout() {
     const padX = 14;
-    const chuteWidth = Math.max(38, Math.min(52, width * 0.11));
+    const chuteWidth = Math.max(36, Math.min(48, width * 0.105));
     const playLeft = padX;
     const playRight = width - padX - chuteWidth;
     const topWall = 62;
-    const pocketDepth = Math.max(54, Math.min(72, height * 0.11));
+    const pocketDepth = Math.max(58, Math.min(76, height * 0.12));
     const railTopY = height - pocketDepth - 18;
     const railBottomY = railTopY + pocketDepth;
 
@@ -480,7 +480,8 @@
     const laneRight = playRight - 4;
     const slotWidth = (laneRight - laneLeft) / slots.length;
 
-    const ballRadius = Math.max(13, Math.min(34, slotWidth * 0.44));
+    // 枠幅の約62%（半径 = slotWidth * 0.31）に抑え、両側のピンに挟まらず確実に枠内へ落ちるサイズに設定
+    const ballRadius = Math.max(9.5, Math.min(23, slotWidth * 0.31));
 
     return {
       padX,
@@ -502,7 +503,7 @@
     const { playLeft, playRight, railTopY, topWall, laneLeft, slotWidth } = getLayout();
     const fieldW = playRight - playLeft;
     const fieldH = Math.max(160, railTopY - topWall);
-    const bRadius = Math.max(15, Math.min(22, fieldW * 0.052));
+    const bRadius = Math.max(14, Math.min(21, fieldW * 0.05));
 
     const centers = [
       { cx: playLeft + fieldW * 0.26, cy: topWall + fieldH * 0.28 },
@@ -518,7 +519,7 @@
       r: bRadius
     }));
 
-    const pinR = Math.max(4.5, Math.min(7.5, slotWidth * 0.12));
+    const pinR = Math.max(3.5, Math.min(6, slotWidth * 0.1));
     railPins = [];
     for (let i = 0; i <= slots.length; i++) {
       railPins.push({
@@ -567,7 +568,6 @@
     buildBumpersAndPins();
     placeBallInShooter();
 
-    // 頂上までしっかり届き、すぐ左へ曲がり込む初速
     ball.vx = -0.35;
     ball.vy = -(11.6 + Math.random() * 1.8);
     ball.vAngle = -0.06;
@@ -593,7 +593,7 @@
     const { laneLeft, slotWidth, railBottomY } = getLayout();
     const centerX = laneLeft + slotWidth * (idx + 0.5);
     ball.x = centerX;
-    ball.y = railBottomY - ball.radius - 2;
+    ball.y = railBottomY - ball.radius - 4;
 
     const hit = slots[idx];
     goalIcon.textContent = hit.icon;
@@ -645,7 +645,6 @@
         ball.vx = -Math.max(0.8, Math.abs(ball.vx) * 0.7);
       }
 
-      // 頂上付近（または上昇が弱まったタイミング）で確実に左へカーブしてプレイエリアへ誘導
       if (ball.y <= turnLineY || (ball.y < railTopY * 0.65 && ball.vy > -1.2)) {
         ball.y = Math.max(topWall + ball.radius + 2, ball.y);
         ball.vx = -(3.4 + Math.random() * 1.8);
@@ -659,7 +658,6 @@
       ball.y += ball.vy;
       ball.angle += ball.vx * 0.015;
 
-      // 速度上限（ゆっくり見やすいスピード感）
       const spd = Math.hypot(ball.vx, ball.vy);
       if (spd > maxSpeed) {
         ball.vx = (ball.vx / spd) * maxSpeed;
@@ -712,48 +710,52 @@
         }
       }
 
-      // レール上部の全反射ピン衝突
-      for (const p of railPins) {
-        const dx = ball.x - p.x;
-        const dy = ball.y - p.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = ball.radius + p.r;
-        if (dist < minDist && dist > 0.001) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          ball.x = p.x + nx * minDist;
-          ball.y = p.y + ny * minDist;
+      // レール上部の全反射ピン衝突（ポケット入口より上にいる時だけ反射）
+      if (ball.y <= railTopY + 2) {
+        for (const p of railPins) {
+          const dx = ball.x - p.x;
+          const dy = ball.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = ball.radius + p.r;
+          if (dist < minDist && dist > 0.001) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            ball.x = p.x + nx * minDist;
+            ball.y = p.y + ny * minDist;
 
-          const dot = ball.vx * nx + ball.vy * ny;
-          ball.vx = (ball.vx - 2 * dot * nx) * 0.95 + (Math.abs(nx) < 0.25 ? (Math.random() < 0.5 ? -1.5 : 1.5) : 0);
-          ball.vy = (ball.vy - 2 * dot * ny) * 0.95;
-          hitFlash(p.id);
-          playTone(820, 0.04, 'triangle', 0.06);
+            const dot = ball.vx * nx + ball.vy * ny;
+            ball.vx = (ball.vx - 2 * dot * nx) * 0.92 + (Math.abs(nx) < 0.25 ? (Math.random() < 0.5 ? -1.6 : 1.6) : 0);
+            ball.vy = (ball.vy - 2 * dot * ny) * 0.92;
+            hitFlash(p.id);
+            playTone(820, 0.04, 'triangle', 0.06);
+          }
         }
       }
 
-      // 下部レール（ポケット穴）判定
-      if (ball.y + ball.radius * 0.45 >= railTopY && ball.x >= laneLeft && ball.x <= laneRight) {
+      // 下部レール（ポケット穴）進入・ゴール判定
+      if (ball.y > railTopY + 2 && ball.x >= laneLeft && ball.x <= laneRight) {
         const idx = getSlotIndexAtX(ball.x);
         const slotLeft = laneLeft + idx * slotWidth;
         const slotRight = slotLeft + slotWidth;
-        const margin = Math.max(2, ball.radius * 0.25);
 
-        if (ball.x - ball.radius + margin < slotLeft) {
-          ball.x = slotLeft + ball.radius - margin;
-          ball.vx = Math.abs(ball.vx) * 0.75 + 0.7;
-          ball.vy = Math.min(ball.vy, -1.8);
-        } else if (ball.x + ball.radius - margin > slotRight) {
-          ball.x = slotRight - ball.radius + margin;
-          ball.vx = -Math.abs(ball.vx) * 0.75 - 0.7;
-          ball.vy = Math.min(ball.vy, -1.8);
-        } else if (ball.y + ball.radius >= railBottomY - 2) {
+        // ポケットの左右仕切り壁の内側にしっかり収める
+        if (ball.x - ball.radius < slotLeft + 1) {
+          ball.x = slotLeft + ball.radius + 1;
+          ball.vx *= -0.35;
+        } else if (ball.x + ball.radius > slotRight - 1) {
+          ball.x = slotRight - ball.radius - 1;
+          ball.vx *= -0.35;
+        }
+
+        // 穴の中に入ったらそのまま底へ落ちてゴール確定
+        if (ball.y + ball.radius >= railBottomY - 4) {
           triggerGoal(idx);
         }
       } else if (ball.y + ball.radius >= railBottomY - 2) {
+        // レール右端外に落ちた場合のみ左へ戻す
         ball.y = railBottomY - ball.radius - 2;
         ball.vy = -2.4;
-        ball.vx = -2.6;
+        ball.vx = -2.8;
       }
     }
   }
@@ -866,10 +868,11 @@
       ctx.stroke();
     }
 
+    // 回転する🏀ボール描画
     ctx.save();
     ctx.translate(ball.x, ball.y);
     ctx.rotate(ball.angle);
-    ctx.font = `${Math.round(ball.radius * 2.05)}px sans-serif`;
+    ctx.font = `${Math.round(ball.radius * 2.0)}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('🏀', 0, 1);
