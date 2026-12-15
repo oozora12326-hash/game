@@ -200,18 +200,23 @@
       
       <!-- ステータスバッジ -->
       <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <span id="statusBadge" class="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
             <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
             出題・読み上げ中...
           </span>
           <!-- 読み上げ音声インジケーター -->
-          <span id="ttsIndicator" class="hidden items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-            <svg class="w-3.5 h-3.5 animate-pulse" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <span id="ttsIndicator" class="hidden items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/25 text-indigo-300 border border-indigo-400/40">
+            <svg class="w-3.5 h-3.5 animate-bounce" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
             </svg>
-            <span>音声読み上げ中</span>
+            <span>🔊 読み上げ中...</span>
           </span>
+          <!-- 再読み上げボタン -->
+          <button id="replayTtsBtn" type="button" title="問題文をもう一度読み上げる"
+            class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 transition active:scale-95">
+            <span>🔁 再読み上げ</span>
+          </button>
         </div>
         <span id="charCountHint" class="text-xs text-slate-400 font-medium">
           わかったら早押し！
@@ -230,6 +235,29 @@
         <span>QUESTION MONITOR</span>
         <span class="hidden sm:inline">キーボードの [Space] でも早押し可能</span>
       </div>
+    </section>
+
+    <!-- 【中央〜下部エリア】アクション＆早押しボタン領域 -->
+    <section class="flex-1 flex flex-col justify-center items-center w-full my-auto">
+
+      <!-- 1. 早押しボタンビュー（デフォルト表示） -->
+      <div id="buzzerView" class="w-full flex flex-col items-center justify-center gap-4 py-2">
+        <div id="buzzerBase" class="buzzer-base w-60 h-60 sm:w-72 sm:h-72 md:w-80 md:h-80 flex items-center justify-center">
+          <button id="buzzerBtn" type="button" aria-label="早押しボタン"
+            class="buzzer-btn w-full h-full flex flex-col items-center justify-center text-white select-none">
+            <span class="text-3xl sm:text-4xl md:text-5xl font-black tracking-widest drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)]">
+              PUSH!
+            </span>
+            <span class="text-xs sm:text-sm font-extrabold tracking-wider mt-1.5 text-red-100/90">
+              早押しボタン
+            </span>
+          </button>
+        </div>
+        <p id="buzzerSubText" class="text-xs sm:text-sm font-bold text-slate-400 text-center">
+          ボタンをタップ、またはスペースキーで解答権を獲得！
+        </p>
+      </div>
+
       <!-- 2. 解答入力ビュー（早押し成功後に表示・音声入力が基本） -->
       <div id="answerView" class="hidden w-full bg-slate-900/95 border-2 border-amber-400/80 rounded-2xl p-4 sm:p-6 shadow-[0_0_30px_rgba(251,191,36,0.2)] flex flex-col gap-3.5">
         <div class="flex items-center justify-between">
@@ -373,6 +401,12 @@
         <button id="restartBtn" type="button"
           class="w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-[0.99] text-slate-950 font-black py-3.5 px-6 rounded-xl shadow-lg text-base sm:text-lg transition">
           もう一度挑戦する！
+        </button>
+      </div>
+
+    </section>
+  </main>
+
   <!-- スタートオーバーレイ（初回クリックでAudioContext・音声合成・マイク権限を有効化） -->
   <div id="startOverlay" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-40 flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-slate-900 border-2 border-slate-700 rounded-3xl p-6 sm:p-8 text-center shadow-2xl flex flex-col items-center gap-5">
@@ -660,6 +694,9 @@
       speechRate: 1.05,
       charSpeed: 95,
       ttsEnabled: true,
+      ttsUnlocked: false,
+      cachedJpVoice: null,
+      speakTimer: null,
       typingTimer: null,
       answerTimer: null,
       answerTimeLeft: 15,
@@ -669,6 +706,10 @@
       recognition: null
     };
 
+    // GC（ガベージコレクション）による途中破棄を防ぐためのグローバル保持配列
+    window._utterancePool = [];
+    window._currentUtterance = null;
+
     const sfx = new QuizSoundFX();
 
     // DOM要素の取得
@@ -677,6 +718,7 @@
       scoreText: document.getElementById('scoreText'),
       statusBadge: document.getElementById('statusBadge'),
       ttsIndicator: document.getElementById('ttsIndicator'),
+      replayTtsBtn: document.getElementById('replayTtsBtn'),
       charCountHint: document.getElementById('charCountHint'),
       questionDisplay: document.getElementById('questionDisplay'),
       buzzerView: document.getElementById('buzzerView'),
@@ -742,57 +784,155 @@
     }
 
     /**
-     * 問題文の音声読み上げ（Web Speech API: speechSynthesis）
+     * 日本語ボイス（ja-JP）の取得とキャッシュ（onvoiceschanged 非同期ロード対応）
      */
-    function speakQuestion(text) {
-      stopQuestionSpeech();
-      if (!state.ttsEnabled || !('speechSynthesis' in window)) return;
-
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ja-JP';
-      utterance.rate = state.speechRate;
-      utterance.pitch = 1.05;
-
-      // 日本語音声が取得できる場合は優先選択
+    function loadJapaneseVoice() {
+      if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices();
-      const jpVoice = voices.find(v => v.lang.includes('ja') && (v.name.includes('Google') || v.name.includes('Kyoko') || v.name.includes('Nanami')))
-        || voices.find(v => v.lang.includes('ja'));
+      if (!voices || voices.length === 0) return state.cachedJpVoice;
+
+      const jpVoice =
+        voices.find(v => (v.lang === 'ja-JP' || v.lang === 'ja_JP') && (v.name.includes('Google') || v.name.includes('Kyoko') || v.name.includes('Nanami') || v.name.includes('O-Ren'))) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+
       if (jpVoice) {
-        utterance.voice = jpVoice;
+        state.cachedJpVoice = jpVoice;
+      }
+      return state.cachedJpVoice;
+    }
+
+    if ('speechSynthesis' in window) {
+      loadJapaneseVoice();
+      if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+        window.speechSynthesis.onvoiceschanged = () => {
+          loadJapaneseVoice();
+        };
+      }
+    }
+
+    /**
+     * ユーザー操作イベント内で同期的に音声合成エンジンをアンロックする
+     */
+    function unlockSpeechSynthesis() {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        // 初回クリック時、ユーザー操作の同期コンテキスト内で極小ボリュームの発話を行いエンジンを有効化
+        if (!state.ttsUnlocked) {
+          const primer = new SpeechSynthesisUtterance(' ');
+          primer.lang = 'ja-JP';
+          primer.volume = 0.01;
+          primer.rate = 2.0;
+          window._utterancePool.push(primer);
+          window.speechSynthesis.speak(primer);
+          state.ttsUnlocked = true;
+        }
+      } catch (e) {
+        console.warn('SpeechSynthesis unlock warning:', e);
+      }
+    }
+
+    /**
+     * 問題文の音声読み上げ（Web Speech API: speechSynthesis）
+     * @param {string} text 読み上げる問題文
+     * @param {boolean} isImmediateUserAction ユーザー操作イベントから同期で呼ばれたかどうか
+     */
+    function speakQuestion(text, isImmediateUserAction = false) {
+      clearTimeout(state.speakTimer);
+      if (!state.ttsEnabled) {
+        stopQuestionSpeech();
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        showToast('このブラウザは音声読み上げに非対応です');
+        return;
       }
 
-      utterance.onstart = () => {
-        if (state.phase === 'READING') {
-          el.ttsIndicator.classList.remove('hidden');
-          el.ttsIndicator.classList.add('inline-flex');
+      const synth = window.speechSynthesis;
+      if (synth.paused) {
+        synth.resume();
+      }
+
+      const performSpeak = () => {
+        if (state.phase !== 'READING') return;
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ja-JP';
+        utterance.rate = state.speechRate;
+        utterance.pitch = 1.05;
+        utterance.volume = 1.0;
+
+        // キャッシュ済みまたは最新ボイスリストから日本語音声を設定
+        const jpVoice = loadJapaneseVoice();
+        if (jpVoice) {
+          utterance.voice = jpVoice;
+        }
+
+        // GC対策：グローバル変数とプールに保持
+        window._currentUtterance = utterance;
+        window._utterancePool.push(utterance);
+        if (window._utterancePool.length > 15) {
+          window._utterancePool.shift();
+        }
+
+        utterance.onstart = () => {
+          if (state.phase === 'READING') {
+            el.ttsIndicator.classList.remove('hidden');
+            el.ttsIndicator.classList.add('inline-flex');
+          }
+        };
+
+        // 音声の単語境界イベントが発火する場合は表示文字位置を同期補正
+        utterance.onboundary = (event) => {
+          if (state.phase === 'READING' && typeof event.charIndex === 'number' && event.charIndex > state.charIndex) {
+            state.charIndex = Math.min(text.length, event.charIndex);
+            const visibleText = text.slice(0, state.charIndex);
+            el.questionDisplay.innerHTML = `${escapeHtml(visibleText)}<span class="typing-cursor"></span>`;
+          }
+        };
+
+        utterance.onend = () => {
+          el.ttsIndicator.classList.add('hidden');
+          el.ttsIndicator.classList.remove('inline-flex');
+        };
+
+        utterance.onerror = (err) => {
+          el.ttsIndicator.classList.add('hidden');
+          el.ttsIndicator.classList.remove('inline-flex');
+          if (err && err.error !== 'canceled' && err.error !== 'interrupted') {
+            console.warn('SpeechSynthesis error:', err.error);
+          }
+        };
+
+        try {
+          synth.speak(utterance);
+        } catch (e) {
+          console.warn('SpeechSynthesis speak exception:', e);
         }
       };
 
-      // 音声の単語境界イベントが発火する場合は表示文字位置を同期補正
-      utterance.onboundary = (event) => {
-        if (state.phase === 'READING' && typeof event.charIndex === 'number' && event.charIndex > state.charIndex) {
-          state.charIndex = Math.min(text.length, event.charIndex);
-          const visibleText = text.slice(0, state.charIndex);
-          el.questionDisplay.innerHTML = `${escapeHtml(visibleText)}<span class="typing-cursor"></span>`;
-        }
-      };
-
-      utterance.onend = () => {
-        el.ttsIndicator.classList.add('hidden');
-        el.ttsIndicator.classList.remove('inline-flex');
-      };
-
-      utterance.onerror = () => {
-        el.ttsIndicator.classList.add('hidden');
-        el.ttsIndicator.classList.remove('inline-flex');
-      };
-
-      window.speechSynthesis.speak(utterance);
+      // Chromeの「cancel()直後のspeak()無視バグ」対策：
+      // すでに発話中/待機中の場合のみcancel()し、わずかな遅延後にspeak()する
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        state.speakTimer = setTimeout(performSpeak, 60);
+      } else if (isImmediateUserAction) {
+        // ユーザー操作の同期コンテキスト内なら即座にspeak()を呼ぶことでブロックを回避
+        performSpeak();
+      } else {
+        state.speakTimer = setTimeout(performSpeak, 20);
+      }
     }
 
     function stopQuestionSpeech() {
+      clearTimeout(state.speakTimer);
       if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+        const synth = window.speechSynthesis;
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+        }
       }
       el.ttsIndicator.classList.add('hidden');
       el.ttsIndicator.classList.remove('inline-flex');
@@ -918,11 +1058,10 @@
     }
 
     // 問題開始処理
-    function startQuestion() {
+    function startQuestion(isImmediateUserAction = false) {
       clearInterval(state.typingTimer);
       clearInterval(state.answerTimer);
       stopSpeechRecognition();
-      stopQuestionSpeech();
 
       const currentQ = state.questions[state.currentIndex];
       state.charIndex = 0;
@@ -945,7 +1084,7 @@
 
       // 問題文リセット & 読み上げ開始
       el.questionDisplay.innerHTML = '<span class="typing-cursor"></span>';
-      speakQuestion(currentQ.q);
+      speakQuestion(currentQ.q, isImmediateUserAction);
 
       // 1文字ずつ表示するタイマー開始（読み上げ速度に連動）
       const intervalMs = Math.round(105 / state.speechRate);
@@ -1121,10 +1260,10 @@
     }
 
     // 次の問題へ進む処理
-    function goToNextQuestion() {
+    function goToNextQuestion(isImmediateUserAction = false) {
       if (state.currentIndex + 1 < state.questions.length) {
         state.currentIndex++;
-        startQuestion();
+        startQuestion(isImmediateUserAction);
       } else {
         showFinalResults();
       }
@@ -1167,11 +1306,11 @@
     }
 
     // ゲーム初期化・リスタート
-    function resetAndStartGame() {
+    function resetAndStartGame(isImmediateUserAction = false) {
       state.currentIndex = 0;
       state.score = 0;
       state.history = [];
-      startQuestion();
+      startQuestion(isImmediateUserAction);
     }
 
     // XSS対策エスケープ
@@ -1196,11 +1335,99 @@
     window.addEventListener('DOMContentLoaded', () => {
       setupSpeechRecognition();
 
-      // スタートボタン
+      // スタートボタン（ユーザー操作の同期イベント内でAudioContextと音声読み上げを起動）
       el.startGameBtn.addEventListener('click', () => {
         sfx.init();
+        unlockSpeechSynthesis();
         el.startOverlay.classList.add('hidden');
-        resetAndStartGame();
+        resetAndStartGame(true);
+      });
+
+      // 再読み上げボタン
+      el.replayTtsBtn.addEventListener('click', () => {
+        if (state.phase === 'READING') {
+          const currentQ = state.questions[state.currentIndex];
+          state.ttsEnabled = true;
+          el.ttsEnableCheckbox.checked = true;
+          speakQuestion(currentQ.q, true);
+          showToast('問題文を最初から読み上げます');
+        } else {
+          showToast('出題中のみ読み上げできます');
+        }
+      });
+
+      // 早押しボタン（タッチ・クリック両対応）
+      el.buzzerBtn.addEventListener('click', () => {
+        handleBuzz();
+      });
+
+      // キーボードショートカット（Spaceで早押し / 結果画面で次へ）
+      window.addEventListener('keydown', (e) => {
+        // 設定モーダルが開いている場合は無視
+        if (!el.settingsModal.classList.contains('hidden')) return;
+        // スタート画面が開いている場合
+        if (!el.startOverlay.classList.contains('hidden')) {
+          if (e.code === 'Space' || e.code === 'Enter') {
+            e.preventDefault();
+            el.startGameBtn.click();
+          }
+          return;
+        }
+        // 入力欄にフォーカス中はスペースキーで早押し誤爆しないようにする
+        if (document.activeElement === el.answerInput) return;
+
+        if (e.code === 'Space') {
+          if (state.phase === 'READING') {
+            e.preventDefault();
+            handleBuzz();
+          } else if (state.phase === 'JUDGED') {
+            e.preventDefault();
+            goToNextQuestion(true);
+          }
+        }
+      });
+
+      // テキスト入力クリア・送信フォームイベント
+      el.answerInput.addEventListener('input', toggleClearBtn);
+      el.clearInputBtn.addEventListener('click', () => {
+        el.answerInput.value = '';
+        toggleClearBtn();
+        el.answerInput.focus();
+      });
+      el.answerForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (state.phase === 'BUZZED') {
+          evaluateAnswer(el.answerInput.value);
+        }
+      });
+
+      // 音声入力ボタン（再開/停止トグル）
+      el.voiceBtn.addEventListener('click', () => {
+        startSpeechRecognition();
+      });
+
+      // キーボード入力フォーム表示トグル（フォールバック用）
+      el.toggleKeyboardBtn.addEventListener('click', () => {
+        const isHidden = el.answerForm.classList.contains('hidden');
+        if (isHidden) {
+          stopSpeechRecognition();
+          el.answerForm.classList.remove('hidden');
+          el.answerForm.classList.add('flex');
+          el.answerInput.focus();
+        } else {
+          el.answerForm.classList.add('hidden');
+          el.answerForm.classList.remove('flex');
+        }
+      });
+
+      // 次の問題へボタン
+      el.nextQuestionBtn.addEventListener('click', () => {
+        goToNextQuestion(true);
+      });
+
+      // リスタートボタン
+      el.restartBtn.addEventListener('click', () => {
+        resetAndStartGame(true);
       });
 
       // 早押しボタン（タッチ・クリック両対応）
