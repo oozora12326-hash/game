@@ -440,7 +440,6 @@
     vAngle: 0
   };
 
-  // 4つの反射バンパー＆レール上部の反射ピン
   let bumpers = [];
   let railPins = [];
   let flashTimers = new Map();
@@ -469,7 +468,7 @@
 
   function getLayout() {
     const padX = 14;
-    const chuteWidth = Math.max(36, Math.min(50, width * 0.11));
+    const chuteWidth = Math.max(38, Math.min(52, width * 0.11));
     const playLeft = padX;
     const playRight = width - padX - chuteWidth;
     const topWall = 62;
@@ -481,7 +480,6 @@
     const laneRight = playRight - 4;
     const slotWidth = (laneRight - laneLeft) / slots.length;
 
-    // 枠数に応じた🏀サイズ（枠幅に合わせて大きめ＆枠内に入るサイズ）
     const ballRadius = Math.max(13, Math.min(34, slotWidth * 0.44));
 
     return {
@@ -506,22 +504,20 @@
     const fieldH = Math.max(160, railTopY - topWall);
     const bRadius = Math.max(15, Math.min(22, fieldW * 0.052));
 
-    // フィールド内4エリアに反射する点（バンパー）を配置
     const centers = [
-      { cx: playLeft + fieldW * 0.28, cy: topWall + fieldH * 0.28 },
-      { cx: playLeft + fieldW * 0.70, cy: topWall + fieldH * 0.28 },
-      { cx: playLeft + fieldW * 0.34, cy: topWall + fieldH * 0.62 },
+      { cx: playLeft + fieldW * 0.26, cy: topWall + fieldH * 0.28 },
+      { cx: playLeft + fieldW * 0.68, cy: topWall + fieldH * 0.28 },
+      { cx: playLeft + fieldW * 0.32, cy: topWall + fieldH * 0.62 },
       { cx: playLeft + fieldW * 0.68, cy: topWall + fieldH * 0.62 }
     ];
 
     bumpers = centers.map((c, idx) => ({
       id: 'b_' + idx,
-      x: c.cx + (Math.random() - 0.5) * 18,
-      y: c.cy + (Math.random() - 0.5) * 16,
+      x: c.cx + (Math.random() - 0.5) * 16,
+      y: c.cy + (Math.random() - 0.5) * 14,
       r: bRadius
     }));
 
-    // レール上部の全仕切り点（i = 0 〜 slots.length）に反射ピンを配置
     const pinR = Math.max(4.5, Math.min(7.5, slotWidth * 0.12));
     railPins = [];
     for (let i = 0; i <= slots.length; i++) {
@@ -571,10 +567,10 @@
     buildBumpersAndPins();
     placeBallInShooter();
 
-    // ゆっくりめの打ち上げ初速
-    ball.vx = 0;
-    ball.vy = -(10.2 + Math.random() * 2.2);
-    ball.vAngle = -0.05;
+    // 頂上までしっかり届き、すぐ左へ曲がり込む初速
+    ball.vx = -0.35;
+    ball.vy = -(11.6 + Math.random() * 1.8);
+    ball.vAngle = -0.06;
     phase = 'SHOOTING';
     launchBtn.disabled = true;
     launchBtn.textContent = 'ポケットに入るまで待機中…';
@@ -634,9 +630,9 @@
     } = getLayout();
     const rightOuterWall = playRight + chuteWidth;
 
-    // ゆっくりめの重力＆最大速度
-    const gravity = 0.165;
+    const gravity = 0.17;
     const maxSpeed = 7.4;
+    const turnLineY = topWall + ball.radius + 34;
 
     if (phase === 'SHOOTING') {
       ball.vy += gravity;
@@ -646,14 +642,15 @@
 
       if (ball.x + ball.radius > rightOuterWall) {
         ball.x = rightOuterWall - ball.radius;
-        ball.vx *= -0.75;
+        ball.vx = -Math.max(0.8, Math.abs(ball.vx) * 0.7);
       }
 
-      if (ball.y <= topWall + ball.radius + 4) {
-        ball.y = topWall + ball.radius + 4;
-        ball.vx = -(2.4 + Math.random() * 1.4);
-        ball.vy = Math.max(0.8, ball.vy * 0.25);
-        ball.vAngle = -0.04;
+      // 頂上付近（または上昇が弱まったタイミング）で確実に左へカーブしてプレイエリアへ誘導
+      if (ball.y <= turnLineY || (ball.y < railTopY * 0.65 && ball.vy > -1.2)) {
+        ball.y = Math.max(topWall + ball.radius + 2, ball.y);
+        ball.vx = -(3.4 + Math.random() * 1.8);
+        ball.vy = Math.max(1.2, ball.vy * 0.25);
+        ball.vAngle = -0.05;
         phase = 'FALLING';
       }
     } else if (phase === 'FALLING') {
@@ -672,16 +669,19 @@
       // 天井・左右壁の反射
       if (ball.y - ball.radius < topWall) {
         ball.y = topWall + ball.radius;
-        ball.vy = Math.abs(ball.vy) * 0.78;
+        ball.vy = Math.abs(ball.vy) * 0.75;
+        if (Math.abs(ball.vx) < 1.6) {
+          ball.vx = (ball.x > (playLeft + playRight) * 0.5 ? -2.4 : 2.2);
+        }
       }
       if (ball.x - ball.radius < playLeft) {
         ball.x = playLeft + ball.radius;
-        ball.vx = Math.abs(ball.vx) * 0.85 + 0.5;
+        ball.vx = Math.abs(ball.vx) * 0.85 + 0.8;
         playTone(360, 0.04, 'triangle', 0.05);
       }
       if (ball.x + ball.radius > rightOuterWall) {
         ball.x = rightOuterWall - ball.radius;
-        ball.vx = -Math.abs(ball.vx) * 0.85;
+        ball.vx = -Math.abs(ball.vx) * 0.85 - 0.8;
         playTone(360, 0.04, 'triangle', 0.05);
       }
 
@@ -701,8 +701,11 @@
           let rvx = ball.vx - 2 * dot * nx;
           let rvy = ball.vy - 2 * dot * ny;
           const bounceBoost = 1.12;
-          ball.vx = rvx * bounceBoost + (Math.random() - 0.5) * 0.9;
+          ball.vx = rvx * bounceBoost + (Math.random() - 0.5) * 1.1;
           ball.vy = rvy * bounceBoost;
+          if (Math.abs(ball.vx) < 1.2) {
+            ball.vx += (Math.random() < 0.5 ? -1.5 : 1.5);
+          }
           ball.vAngle = (Math.random() - 0.5) * 0.12;
           hitFlash(b.id);
           playTone(680, 0.05, 'sine', 0.07);
@@ -722,7 +725,7 @@
           ball.y = p.y + ny * minDist;
 
           const dot = ball.vx * nx + ball.vy * ny;
-          ball.vx = (ball.vx - 2 * dot * nx) * 0.95 + (Math.abs(nx) < 0.25 ? (Math.random() < 0.5 ? -1.4 : 1.4) : 0);
+          ball.vx = (ball.vx - 2 * dot * nx) * 0.95 + (Math.abs(nx) < 0.25 ? (Math.random() < 0.5 ? -1.5 : 1.5) : 0);
           ball.vy = (ball.vy - 2 * dot * ny) * 0.95;
           hitFlash(p.id);
           playTone(820, 0.04, 'triangle', 0.06);
@@ -730,30 +733,27 @@
       }
 
       // 下部レール（ポケット穴）判定
-      // ボール中心がレール上部に差し掛かり、枠内に収まったら穴に入ってゴール
       if (ball.y + ball.radius * 0.45 >= railTopY && ball.x >= laneLeft && ball.x <= laneRight) {
         const idx = getSlotIndexAtX(ball.x);
         const slotLeft = laneLeft + idx * slotWidth;
         const slotRight = slotLeft + slotWidth;
         const margin = Math.max(2, ball.radius * 0.25);
 
-        // 枠の仕切り壁に当たった場合は弾く
         if (ball.x - ball.radius + margin < slotLeft) {
           ball.x = slotLeft + ball.radius - margin;
-          ball.vx = Math.abs(ball.vx) * 0.75 + 0.6;
+          ball.vx = Math.abs(ball.vx) * 0.75 + 0.7;
           ball.vy = Math.min(ball.vy, -1.8);
         } else if (ball.x + ball.radius - margin > slotRight) {
           ball.x = slotRight - ball.radius + margin;
-          ball.vx = -Math.abs(ball.vx) * 0.75 - 0.6;
+          ball.vx = -Math.abs(ball.vx) * 0.75 - 0.7;
           ball.vy = Math.min(ball.vy, -1.8);
         } else if (ball.y + ball.radius >= railBottomY - 2) {
           triggerGoal(idx);
         }
       } else if (ball.y + ball.radius >= railBottomY - 2) {
-        // レール外右端側へ落ちた場合は左へ戻す
         ball.y = railBottomY - ball.radius - 2;
-        ball.vy = -2.2;
-        ball.vx = -2.4;
+        ball.vy = -2.4;
+        ball.vx = -2.6;
       }
     }
   }
@@ -774,7 +774,6 @@
     } = getLayout();
     const rightOuterWall = playRight + chuteWidth;
 
-    // プレイフィールド枠
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -785,7 +784,6 @@
     }
     ctx.stroke();
 
-    // シュートレーン仕切り
     ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
     ctx.setLineDash([5, 5]);
     ctx.beginPath();
@@ -794,7 +792,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 4つの反射バンパー描画
     for (const b of bumpers) {
       const flashed = flashTimers.has(b.id);
       ctx.beginPath();
@@ -811,7 +808,6 @@
       ctx.fill();
     }
 
-    // 下部レール（ポケット穴）描画
     const activeIdx = (phase === 'FALLING' || phase === 'GOALED') ? getSlotIndexAtX(ball.x) : -1;
 
     ctx.fillStyle = 'rgba(10, 14, 26, 0.85)';
@@ -828,13 +824,11 @@
       const x0 = laneLeft + i * slotWidth;
       const xc = x0 + slotWidth * 0.5;
 
-      // 穴の奥行き表現
       ctx.fillStyle = (i === activeIdx)
         ? 'rgba(255, 215, 0, 0.22)'
         : (i % 2 === 0 ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.06)');
       ctx.fillRect(x0 + 1, railTopY, Math.max(0, slotWidth - 2), pocketDepth);
 
-      // 仕切り壁
       ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -842,7 +836,6 @@
       ctx.lineTo(x0, railBottomY);
       ctx.stroke();
 
-      // 枠内アイコン＆値
       const iconSize = Math.max(14, Math.min(26, slotWidth * 0.46));
       ctx.font = `${iconSize}px sans-serif`;
       ctx.textAlign = 'center';
@@ -856,14 +849,12 @@
       }
     });
 
-    // 右端仕切り壁
     ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
     ctx.beginPath();
     ctx.moveTo(laneRight, railTopY);
     ctx.lineTo(laneRight, railBottomY);
     ctx.stroke();
 
-    // レール上部の全反射ピン描画
     for (const p of railPins) {
       const flashed = flashTimers.has(p.id);
       ctx.beginPath();
@@ -875,7 +866,6 @@
       ctx.stroke();
     }
 
-    // 回転する🏀ボール描画
     ctx.save();
     ctx.translate(ball.x, ball.y);
     ctx.rotate(ball.angle);
@@ -892,7 +882,6 @@
     requestAnimationFrame(loop);
   }
 
-  // プリセット＆設定モーダル処理
   function refreshPresetSelect(selectedValue) {
     presetSelect.innerHTML = '';
     Object.entries(DEFAULT_PRESETS).forEach(([key, p]) => {
