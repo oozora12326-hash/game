@@ -3,248 +3,152 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
+  <title>ゲーム選択</title>
+
+  <!-- ホーム画面用アイコン（icon2.png） -->
+  <link rel="icon" type="image/png" href="./icon2.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon2.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon2.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="ミニゲームハブ" />
-  <!-- 指定されたホーム画面用アイコン（icon2.pdf）を設定 -->
-  <link rel="apple-touch-icon" href="./icon2.pdf" />
-  <link rel="icon2" href="./icon2.pdf" type="application/pdf" />
-  <title>ゲーム選択ハブ | ピンボールルーレット &amp; イライラ棒</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <meta name="apple-mobile-web-app-title" content="ミニゲーム集" />
+  <meta name="theme-color" content="#0f172a" />
+
   <style>
-    body {
-      font-family: 'Noto Sans JP', 'Inter', sans-serif;
-      background-color: #090d16;
-      color: #f8fafc;
+    * {
+      box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
-    .glass-card {
-      background: linear-gradient(145deg, rgba(30, 41, 59, 0.82), rgba(15, 23, 42, 0.92));
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(148, 163, 184, 0.18);
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
     }
-    .neon-glow-pinball:hover {
-      box-shadow: 0 0 32px rgba(244, 63, 94, 0.28), 0 12px 28px rgba(0, 0, 0, 0.45);
-      border-color: rgba(251, 113, 133, 0.55);
+    .container {
+      width: 100%;
+      max-width: 480px;
     }
-    .neon-glow-wire:hover {
-      box-shadow: 0 0 32px rgba(56, 189, 248, 0.28), 0 12px 28px rgba(0, 0, 0, 0.45);
-      border-color: rgba(125, 211, 252, 0.55);
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .app-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      object-fit: cover;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      margin-bottom: 12px;
+      background: #1e293b;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: 0.05em;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .game-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .game-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      border-radius: 18px;
+      text-decoration: none;
+      color: #ffffff;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .game-card:active {
+      transform: scale(0.97);
+    }
+    .game-card.pinball {
+      border-left: 6px solid #f59e0b;
+    }
+    .game-card.iraira {
+      border-left: 6px solid #ef4444;
+    }
+    .badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      flex-shrink: 0;
+    }
+    .pinball .badge {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+    }
+    .iraira .badge {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+    }
+    .info {
+      flex: 1;
+    }
+    .info h2 {
+      margin: 0 0 4px;
+      font-size: 1.15rem;
+    }
+    .info p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .arrow {
+      font-size: 1.2rem;
+      color: #94a3b8;
+      font-weight: bold;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
-  <!-- 背景装飾グラデーション -->
-  <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-    <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[36rem] h-[20rem] bg-indigo-600/20 blur-3xl rounded-full"></div>
-    <div class="absolute bottom-0 -left-16 w-72 h-72 bg-rose-500/15 blur-3xl rounded-full"></div>
-    <div class="absolute bottom-10 -right-16 w-72 h-72 bg-sky-400/15 blur-3xl rounded-full"></div>
+<body>
+  <div class="container">
+    <header>
+      <img src="./icon2.png" alt="アプリアイコン" class="app-icon" onerror="this.style.display='none'" />
+      <h1>GAME SELECT</h1>
+      <p class="subtitle">遊びたいゲームを選んでください</p>
+    </header>
+
+    <main class="game-list">
+      <a href="./ピンボール.html" class="game-card pinball">
+        <div class="badge">🎯</div>
+        <div class="info">
+          <h2>ピンボールルーレット</h2>
+          <p>玉を弾いて当たりポケットを狙おう！</p>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+
+      <a href="./イライラ棒.html" class="game-card iraira">
+        <div class="badge">⚡</div>
+        <div class="info">
+          <h2>イライラ棒</h2>
+          <p>壁に触れないよう慎重にゴールまで進め！</p>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+    </main>
   </div>
-
-  <!-- ヘッダー -->
-  <header class="w-full max-w-5xl mx-auto px-4 pt-6 pb-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-rose-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
-        <span class="text-xl" aria-hidden="true">🎮</span>
-      </div>
-      <div>
-        <p class="text-xs font-semibold tracking-wider text-indigo-300 uppercase">GitHub Pages Web App</p>
-        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">アーケード・ミニゲーム集</h1>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-2">
-      <button
-        id="resetRecordsBtn"
-        type="button"
-        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
-      >
-        記録リセット
-      </button>
-    </div>
-  </header>
-
-  <!-- メインコンテンツ -->
-  <main class="w-full max-w-5xl mx-auto px-4 py-6 flex-1 flex flex-col justify-center">
-    <!-- ヒーローセクション -->
-    <section class="text-center max-w-2xl mx-auto mb-8">
-      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-400/25 mb-3">
-        <span>📱</span> スマホ・タブレット・PC 対応
-      </span>
-      <h2 class="text-2xl sm:text-4xl font-black tracking-tight text-white mb-3">
-        遊びたいゲームを選択してください
-      </h2>
-      <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-        ルーレット連動の本格ピンボールと、集中力が試されるスリル満点のイライラ棒をブラウザで手軽に楽しめます。
-      </p>
-    </section>
-
-    <!-- ゲーム選択カードグリッド -->
-    <section aria-label="ゲーム一覧" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-      <!-- カード1: ピンボールルーレット -->
-      <article class="glass-card neon-glow-pinball rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300">
-        <div>
-          <div class="flex items-start justify-between gap-4 mb-5">
-            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-yellow-400 flex items-center justify-center shadow-lg shadow-rose-500/30 text-3xl">
-              🎰
-            </div>
-            <div class="text-right">
-              <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30">
-                ピンボール.html
-              </span>
-              <div class="mt-2 text-xs text-slate-400">ハイスコア</div>
-              <div id="pinballHighScore" class="text-lg font-extrabold text-amber-300">0 pt</div>
-            </div>
-          </div>
-
-          <h3 class="text-2xl font-black text-white mb-2">ピンボールルーレット</h3>
-          <p class="text-sm text-slate-300 leading-relaxed mb-5">
-            フリッパーでボールを弾き、バンパーで得点を稼ぎながら下部ルーレットポケットを狙う爽快アクション！倍率アップやジャックポットで高スコアを目指そう。
-          </p>
-
-          <ul class="space-y-1.5 text-xs text-slate-300 mb-6">
-            <li class="flex items-center gap-2"><span class="text-rose-400">●</span> タッチボタン＆左右キー / A・Dキー対応</li>
-            <li class="flex items-center gap-2"><span class="text-amber-400">●</span> 回転ルーレットポケットで倍率＆ボーナス抽選</li>
-            <li class="flex items-center gap-2"><span class="text-emerald-400">●</span> Web Audio効果音（ミュート切替可能）</li>
-          </ul>
-        </div>
-
-        <a
-          href="./ピンボール.html"
-          class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-center text-base shadow-lg shadow-rose-500/25 transition flex items-center justify-center gap-2"
-        >
-          <span>ピンボールルーレットを遊ぶ</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </article>
-
-      <!-- カード2: イライラ棒 -->
-      <article class="glass-card neon-glow-wire rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300">
-        <div>
-          <div class="flex items-start justify-between gap-4 mb-5">
-            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400 via-cyan-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-400/30 text-3xl">
-              ⚡
-            </div>
-            <div class="text-right">
-              <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-400/20 text-sky-300 border border-sky-300/30">
-                イライラ棒.html
-              </span>
-              <div class="mt-2 text-xs text-slate-400">ベストクリアタイム</div>
-              <div id="wireBestTime" class="text-lg font-extrabold text-sky-300">--.-- 秒</div>
-            </div>
-          </div>
-
-          <h3 class="text-2xl font-black text-white mb-2">イライラ棒</h3>
-          <p class="text-sm text-slate-300 leading-relaxed mb-5">
-            光るリングを慎重に操作して、STARTからGOALまで電熱壁に触れずに突破せよ！3段階の難易度とリアルタイムタイマーで限界に挑戦。
-          </p>
-
-          <ul class="space-y-1.5 text-xs text-slate-300 mb-6">
-            <li class="flex items-center gap-2"><span class="text-sky-400">●</span> 指ドラッグ＆マウス操作＋微調整ボタン対応</li>
-            <li class="flex items-center gap-2"><span class="text-cyan-300">●</span> かんたん / ふつう / むずかしい の3コース</li>
-            <li class="flex items-center gap-2"><span class="text-amber-300">●</span> 壁接触ブザー演出＆ベストタイム記録</li>
-          </ul>
-        </div>
-
-        <a
-          href="./イライラ棒.html"
-          class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 active:scale-[0.99] text-slate-950 font-extrabold text-center text-base shadow-lg shadow-sky-400/25 transition flex items-center justify-center gap-2"
-        >
-          <span>イライラ棒を遊ぶ</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </article>
-    </section>
-
-    <!-- ホーム画面追加・アイコン（icon2.pdf）案内 -->
-    <section class="glass-card rounded-2xl p-4 sm:p-5 text-xs sm:text-sm text-slate-300">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="space-y-1">
-          <div class="font-bold text-white flex items-center gap-2">
-            <span>📲</span>
-            <span>ホーム画面への追加（アイコン: <code class="px-1.5 py-0.5 rounded bg-slate-800 text-indigo-300">icon2.pdf</code>）</span>
-          </div>
-          <p class="text-slate-300 leading-relaxed">
-            iPhone / Safari では共有メニューから「ホーム画面に追加」、Android / Chrome ではメニューから「ホーム画面に追加」を選ぶとアプリのように起動できます。
-          </p>
-          <p class="text-xs text-amber-300/90">
-            ※ iOS Safari の仕様上、PDFアイコン（<code class="text-amber-200">icon2.pdf</code>）がホーム画面でプレビューされない端末がある場合は、同階層に <code class="text-amber-200">apple-touch-icon.png</code> も用意すると確実に表示されます。
-          </p>
-        </div>
-        <a
-          href="./icon2.pdf"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="shrink-0 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-200 font-semibold border border-slate-700 text-center transition"
-        >
-          icon2.pdf を確認
-        </a>
-      </div>
-    </section>
-  </main>
-
-  <!-- 記録リセット確認用トースト/モーダルメッセージ領域 -->
-  <div id="statusBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold border border-slate-600 shadow-xl"></div>
-
-  <!-- フッター -->
-  <footer class="w-full max-w-5xl mx-auto px-4 py-5 text-center text-xs text-slate-400 border-t border-slate-800/80">
-    <p>構成ファイル: <span class="text-slate-300">index.html</span> / <span class="text-slate-300">ピンボール.html</span> / <span class="text-slate-300">イライラ棒.html</span> / <span class="text-slate-300">icon2.pdf</span></p>
-  </footer>
-
-  <script>
-    (function () {
-      const PINBALL_HS_KEY = 'pinball_roulette_high_score_v1';
-      const WIRE_BEST_KEY = 'iraira_stick_best_time_v1';
-
-      const pinballEl = document.getElementById('pinballHighScore');
-      const wireEl = document.getElementById('wireBestTime');
-      const resetBtn = document.getElementById('resetRecordsBtn');
-      const banner = document.getElementById('statusBanner');
-
-      function showBanner(msg) {
-        banner.textContent = msg;
-        banner.classList.remove('hidden');
-        clearTimeout(showBanner._timer);
-        showBanner._timer = setTimeout(() => {
-          banner.classList.add('hidden');
-        }, 2400);
-      }
-
-      function renderRecords() {
-        try {
-          const pbScore = Number(localStorage.getItem(PINBALL_HS_KEY) || '0');
-          pinballEl.textContent = `${Math.max(0, Math.floor(pbScore)).toLocaleString()} pt`;
-
-          const bestSec = Number(localStorage.getItem(WIRE_BEST_KEY) || '0');
-          if (bestSec > 0 && Number.isFinite(bestSec)) {
-            wireEl.textContent = `${bestSec.toFixed(2)} 秒`;
-          } else {
-            wireEl.textContent = '--.-- 秒';
-          }
-        } catch (err) {
-          pinballEl.textContent = '0 pt';
-          wireEl.textContent = '--.-- 秒';
-        }
-      }
-
-      resetBtn.addEventListener('click', () => {
-        try {
-          localStorage.removeItem(PINBALL_HS_KEY);
-          localStorage.removeItem(WIRE_BEST_KEY);
-          renderRecords();
-          showBanner('保存されているハイスコア・ベストタイムをリセットしました。');
-        } catch (err) {
-          showBanner('記録のリセットに失敗しました。');
-        }
-      });
-
-      renderRecords();
-      window.addEventListener('pageshow', renderRecords);
-    })();
-  </script>
 </body>
 </html>
