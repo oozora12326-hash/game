@@ -11,11 +11,11 @@
   <style>
     /* 基本フォントとモバイル向けタッチ最適化 */
     :root {
-      --bg-deep: #070912;
-      --bg-panel: #111629;
-      --accent-amber: #fbbf24;
-      --accent-rose: #fb7185;
-      --accent-cyan: #22d3ee;
+      --bg-deep: #0b0d10;
+      --bg-panel: #14181f;
+      --accent-gold: #c8a45d;
+      --accent-bronze: #8c6d46;
+      --accent-steel: #94a3b8;
     }
 
     * {
@@ -29,23 +29,22 @@
       width: 100%;
       min-height: 100dvh;
       background-color: var(--bg-deep);
-      color: #f8fafc;
+      color: #e5e7eb;
       font-family: 'Noto Sans JP', 'Inter', system-ui, -apple-system, sans-serif;
       overscroll-behavior: none;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    /* アーケード＆ダーツバー風の背景光彩 */
+    /* 重厚なスレート＆スタジオ照明の背景 */
     .arcade-bg {
       background:
-        radial-gradient(circle at 50% 24%, rgba(251, 191, 36, 0.12), transparent 45%),
-        radial-gradient(circle at 15% 85%, rgba(34, 211, 238, 0.09), transparent 40%),
-        radial-gradient(circle at 85% 80%, rgba(251, 113, 133, 0.09), transparent 42%),
-        linear-gradient(180deg, #090d1a 0%, #060811 100%);
+        radial-gradient(circle at 50% 22%, rgba(200, 164, 93, 0.07), transparent 52%),
+        radial-gradient(circle at 20% 85%, rgba(148, 163, 184, 0.05), transparent 48%),
+        linear-gradient(180deg, #101318 0%, #090b0e 100%);
     }
 
-    /* ダーツボードコンテナ */
+    /* ルーレットボードコンテナ */
     .board-stage {
       position: relative;
       width: 100%;
@@ -53,6 +52,7 @@
       aspect-ratio: 1 / 1;
       margin: 0 auto;
       touch-action: none;
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.65));
     }
 
     canvas#dartCanvas {
@@ -62,25 +62,24 @@
       border-radius: 9999px;
     }
 
-    /* 着弾時の軽い画面シェイク */
+    /* 着弾時の落ち着いた物理反動 */
     @keyframes impactShake {
       0% { transform: translate(0, 0) scale(1); }
-      20% { transform: translate(-3px, 2px) scale(1.012); }
-      45% { transform: translate(3px, -2px) scale(1.008); }
-      70% { transform: translate(-2px, -1px) scale(1.003); }
+      25% { transform: translate(-2px, 1.5px) scale(1.005); }
+      55% { transform: translate(2px, -1px) scale(1.003); }
       100% { transform: translate(0, 0) scale(1); }
     }
 
     .impact-shake {
-      animation: impactShake 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+      animation: impactShake 0.24s cubic-bezier(0.25, 0.8, 0.25, 1);
     }
 
-    /* 立体感あるゲームボタン */
+    /* 質感重視のボタン */
     .btn-3d {
-      transition: transform 0.08s ease, box-shadow 0.12s ease, filter 0.15s ease;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
     }
     .btn-3d:active:not(:disabled) {
-      transform: translateY(2px);
+      transform: translateY(1.5px);
     }
 
     /* スクロールバーの控えめな装飾 */
@@ -88,11 +87,11 @@
       width: 5px;
     }
     .thin-scroll::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.5);
+      background: rgba(17, 24, 39, 0.6);
       border-radius: 999px;
     }
     .thin-scroll::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.28);
       border-radius: 999px;
     }
   </style>
@@ -101,16 +100,16 @@
 
   <!-- ヘッダーバー -->
   <header class="w-full max-w-md mx-auto px-4 pt-3 pb-1.5 flex items-center justify-between gap-2">
-    <div class="flex items-center gap-2 min-w-0">
-      <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-base shadow-inner">
-        🎯
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-700/90 text-amber-200/90 text-xs font-black tracking-wider shadow-inner">
+        PRO
       </span>
       <div class="truncate">
-        <h1 class="text-sm sm:text-base font-black tracking-tight text-white truncate">
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-stone-100 truncate">
           スマホ振りダーツルーレット
         </h1>
-        <p id="statusSubtext" class="text-[11px] text-slate-400 truncate">
-          振って狙う！同心円×セクター判定
+        <p id="statusSubtext" class="text-[11px] text-stone-400 truncate">
+          振りの強さと左右の傾き・横ブレで着弾
         </p>
       </div>
     </div>
@@ -121,7 +120,7 @@
         id="soundToggleBtn"
         type="button"
         aria-label="効果音切り替え"
-        class="btn-3d px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700/80 text-xs font-bold text-slate-200 flex items-center gap-1 shadow"
+        class="btn-3d px-2.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/80 text-xs font-bold text-stone-200 flex items-center gap-1"
       >
         <span id="soundIcon">🔊</span>
         <span id="soundLabel" class="hidden sm:inline">音ON</span>
@@ -131,7 +130,7 @@
       <button
         id="openEditorBtn"
         type="button"
-        class="btn-3d px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs font-bold text-indigo-200 flex items-center gap-1 shadow"
+        class="btn-3d px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-amber-500/35 text-xs font-bold text-amber-200/90 flex items-center gap-1"
       >
         <span>✏️</span>
         <span>項目編集</span>
@@ -139,51 +138,51 @@
     </div>
   </header>
 
-  <!-- メインエリア：ダーツボード＆結果バナー -->
+  <!-- メインエリア：ルーレットボード＆結果バナー -->
   <main class="w-full max-w-md mx-auto px-4 py-1 flex-1 flex flex-col items-center justify-center gap-2.5">
 
     <!-- 安全注意喚起（コンパクト） -->
-    <div class="w-full px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-between gap-2 text-[11px] text-amber-200/90">
+    <div class="w-full px-3 py-1.5 rounded-xl bg-stone-900/90 border border-stone-800 flex items-center justify-between gap-2 text-[11px] text-stone-300">
       <div class="flex items-center gap-1.5 truncate">
-        <span class="shrink-0">⚠️</span>
+        <span class="shrink-0 text-amber-300/80">⚠️</span>
         <span class="truncate">ストラップ装着＆周囲に注意してしっかり握って振ってください</span>
       </div>
-      <span id="sensorBadge" class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+      <span id="sensorBadge" class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-stone-800 text-stone-300 border border-stone-700">
         センサー未許可
       </span>
     </div>
 
-    <!-- ダーツボード舞台 -->
+    <!-- ルーレットボード舞台 -->
     <div id="boardStage" class="board-stage">
       <canvas id="dartCanvas"></canvas>
 
       <!-- 結果オーバーレイカード（着弾後に表示） -->
       <div
         id="resultOverlay"
-        class="hidden absolute inset-x-2 bottom-2 z-20 rounded-2xl bg-slate-950/92 backdrop-blur-md border border-amber-400/50 p-3.5 shadow-2xl shadow-black/70 transition-all duration-200"
+        class="hidden absolute inset-x-2 bottom-2 z-20 rounded-2xl bg-stone-950/95 backdrop-blur-md border border-stone-700 p-3.5 shadow-2xl shadow-black/80 transition-all duration-200"
       >
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
-              <span id="resultRingTag" class="px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide uppercase bg-amber-400 text-slate-950">
-                INNER RING
+              <span id="resultRingTag" class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-stone-800 text-amber-200 border border-stone-700">
+                ZONE
               </span>
-              <span id="resultPowerTag" class="text-[11px] font-semibold text-slate-400">
+              <span id="resultPowerTag" class="text-[11px] font-medium text-stone-400">
                 パワー 78
               </span>
             </div>
-            <div id="resultMainText" class="text-xl sm:text-2xl font-black text-white leading-tight break-words">
+            <div id="resultMainText" class="text-xl sm:text-2xl font-black text-stone-100 leading-tight break-words">
               大吉
             </div>
-            <p id="resultDetailText" class="text-xs text-slate-300 mt-0.5">
-              中心に近い高倍率ゾーンに命中！
+            <p id="resultDetailText" class="text-xs text-stone-400 mt-0.5">
+              中心付近に着弾しました。
             </p>
           </div>
           <button
             id="closeResultBtn"
             type="button"
             aria-label="結果を閉じる"
-            class="shrink-0 w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center"
+            class="shrink-0 w-7 h-7 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-xs font-bold flex items-center justify-center"
           >
             ✕
           </button>
@@ -193,7 +192,7 @@
           <button
             id="throwAgainBtn"
             type="button"
-            class="btn-3d flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-slate-950 font-black text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-1.5"
+            class="btn-3d flex-1 py-2.5 px-4 rounded-xl bg-stone-100 hover:bg-white text-stone-950 font-extrabold text-sm shadow flex items-center justify-center gap-1.5"
           >
             <span>🎯</span>
             <span>もう一度投げる</span>
@@ -202,36 +201,68 @@
       </div>
     </div>
 
-    <!-- リアルタイム振った強さ / チャージメーター -->
-    <div class="w-full rounded-2xl bg-slate-900/85 border border-slate-800 px-3.5 py-2.5 shadow-lg">
-      <div class="flex items-center justify-between text-xs mb-1.5">
-        <span id="meterLabel" class="font-bold text-slate-300 flex items-center gap-1.5">
-          <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span>スローパワー（距離・狙い）</span>
-        </span>
-        <div class="flex items-baseline gap-1">
-          <span id="powerValue" class="text-lg font-black tabular-nums text-amber-300">0</span>
-          <span class="text-[11px] text-slate-400">/ 100</span>
+    <!-- リアルタイム振った強さ / チャージメーター＆左右ズレ -->
+    <div class="w-full rounded-2xl bg-stone-900/90 border border-stone-800 px-3.5 py-2.5 shadow-lg space-y-2.5">
+      <div>
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span id="meterLabel" class="font-bold text-stone-300 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-300/80"></span>
+            <span>スローパワー（飛距離・深さ）</span>
+          </span>
+          <div class="flex items-baseline gap-1">
+            <span id="powerValue" class="text-lg font-black tabular-nums text-stone-100">0</span>
+            <span class="text-[11px] text-stone-500">/ 100</span>
+          </div>
+        </div>
+
+        <!-- メーターバー -->
+        <div class="relative w-full h-2.5 rounded-full bg-stone-950 border border-stone-800 overflow-hidden">
+          <div
+            id="powerBarFill"
+            class="h-full w-0 rounded-full bg-gradient-to-r from-stone-400 via-amber-300 to-amber-500 transition-[width] duration-75"
+          ></div>
+        </div>
+
+        <div class="mt-1 flex items-center justify-between text-[10px] text-stone-500">
+          <span>弱め：手前ゾーン</span>
+          <span>中〜強：奥〜中心ゾーン</span>
+          <span>MAX：外周・場外注意</span>
         </div>
       </div>
 
-      <!-- メーターバー -->
-      <div class="relative w-full h-3.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden p-0.5">
-        <!-- 最適ゾーンの目安マーカー（中〜強のBULL狙い帯） -->
-        <div
-          title="BULL狙いゾーン"
-          class="absolute top-0 bottom-0 left-[38%] w-[28%] bg-emerald-400/15 border-x border-emerald-400/30 pointer-events-none"
-        ></div>
-        <div
-          id="powerBarFill"
-          class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-[width] duration-75"
-        ></div>
-      </div>
+      <!-- 左右ズレ（横ブレ・傾き）メーター＆手動エイム調整 -->
+      <div class="pt-2 border-t border-stone-800/90">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span class="font-bold text-stone-300 flex items-center gap-1.5">
+            <span>左右のズレ・傾き</span>
+            <span id="driftCallout" class="text-[11px] font-bold text-stone-400">中央</span>
+          </span>
+          <span id="driftValue" class="text-xs font-extrabold tabular-nums text-stone-300">±0%</span>
+        </div>
 
-      <div class="mt-1.5 flex items-center justify-between text-[10px] text-slate-400">
-        <span>弱め：外側リング</span>
-        <span class="text-emerald-300/90 font-semibold">中〜強：内リング / BULL</span>
-        <span>MAX：外周・場外注意</span>
+        <div class="relative w-full h-2 rounded-full bg-stone-950 border border-stone-800 my-1.5">
+          <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-stone-600"></div>
+          <div
+            id="driftThumb"
+            class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-amber-200 border border-stone-950 shadow transition-[left] duration-75"
+            style="left: 50%;"
+          ></div>
+        </div>
+
+        <div class="flex items-center gap-2 text-[10px] text-stone-400">
+          <span class="shrink-0">左狙い</span>
+          <input
+            id="aimSlider"
+            type="range"
+            min="-100"
+            max="100"
+            value="0"
+            aria-label="左右の狙い・ズレ補正スライダー"
+            class="flex-1 h-1.5 accent-amber-300 bg-stone-800 rounded-lg cursor-pointer"
+          />
+          <span class="shrink-0">右狙い</span>
+          <span id="aimSliderVal" class="w-14 text-right tabular-nums text-stone-300 font-semibold">中央 (0%)</span>
+        </div>
       </div>
     </div>
   </main>
@@ -242,7 +273,7 @@
     <button
       id="enableSensorBtn"
       type="button"
-      class="btn-3d w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2"
+      class="btn-3d w-full py-3 px-4 rounded-2xl bg-stone-800 hover:bg-stone-700 border border-stone-600/80 text-stone-100 font-extrabold text-sm shadow flex items-center justify-center gap-2"
     >
       <span>📱</span>
       <span id="enableSensorLabel">センサー許可 / 振る準備</span>
@@ -253,7 +284,7 @@
       <button
         id="holdChargeBtn"
         type="button"
-        class="btn-3d col-span-3 py-3 px-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5"
+        class="btn-3d col-span-3 py-3 px-3 rounded-2xl bg-amber-400/90 hover:bg-amber-300 text-stone-950 font-black text-xs sm:text-sm shadow flex items-center justify-center gap-1.5"
       >
         <span>🔋</span>
         <span id="holdChargeLabel">長押しチャージで投げる</span>
@@ -262,7 +293,7 @@
       <button
         id="quickThrowBtn"
         type="button"
-        class="btn-3d col-span-2 py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-100 font-extrabold text-xs sm:text-sm shadow flex items-center justify-center gap-1"
+        class="btn-3d col-span-2 py-3 px-3 rounded-2xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 font-bold text-xs sm:text-sm shadow flex items-center justify-center gap-1"
       >
         <span>⚡</span>
         <span>テスト投擲</span>
@@ -353,61 +384,71 @@
   <!-- 画面内トースト通知 -->
   <div
     id="toastBanner"
-    class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 border border-cyan-400/50 text-cyan-200 text-xs font-bold shadow-xl whitespace-nowrap"
+    class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-stone-900/95 border border-stone-700 text-stone-100 text-xs font-bold shadow-xl whitespace-nowrap"
   >
     メッセージ
   </div>
 
   <script>
-    /**
-     * ============================================================================
-     * スマホ振りダーツルーレット - メインアプリケーションロジック
-     * ============================================================================
-     * 構成:
-     * 1. 状態管理 & デフォルト項目定義
-     * 2. Web Audio API シンセサイザー効果音（ミュート切替対応）
-     * 3. DeviceMotionEvent 振る強さ検出（iOS Safari requestPermission 対応 + 400msバースト計測）
-     * 4. 長押しチャージ & テスト投擲フォールバック
-     * 5. HTML5 Canvas ダーツボード描画 & ダーツ飛行/着弾/バウンドアニメーション
-     * 6. 同心円リング＋セクター判定 & 結果UI表示
-     * 7. 項目編集モーダル制御
-     * ============================================================================
-     */
-
-    // --- 1. 状態管理 & デフォルト項目定義 ---
-    const DEFAULT_SECTORS = [
-      '大吉',
-      '罰ゲーム',
-      'もう1回',
-      '超ラッキー',
-      '奢り',
-      'スキップ'
-    ];
-
-    const PRESET_MEAL = [
-      '全額奢り',
-      '半分補助',
-      'ドリンク奢り',
-      'セーフ！',
-      'デザート注文',
-      '次の店決め'
-    ];
-
-    // セクターごとの鮮やかな配色パレット（交互に視認性高く配置）
+    // セクターごとの落ち着いた重厚な配色パレット（スレート・深紅・真鍮・深緑・鉄紺）
     const SECTOR_PALETTES = [
-      { primary: '#e11d48', secondary: '#9f1239', text: '#fff1f2' }, // クリムゾン
-      { primary: '#0f172a', secondary: '#020617', text: '#f8fafc' }, // ダークネイビー
-      { primary: '#0284c7', secondary: '#0369a1', text: '#f0f9ff' }, // シアンブルー
-      { primary: '#d97706', secondary: '#92400e', text: '#fffbeb' }, // アンバー
-      { primary: '#7c3aed', secondary: '#5b21b6', text: '#f5f3ff' }, // バイオレット
-      { primary: '#059669', secondary: '#065f46', text: '#ecfdf5' }, // エメラルド
-      { primary: '#db2777', secondary: '#9d174d', text: '#fdf2f8' }, // ピンク
-      { primary: '#4f46e5', secondary: '#3730a3', text: '#eef2ff' }, // インディゴ
-      { primary: '#ea580c', secondary: '#9a3412', text: '#fff7ed' }, // オレンジ
-      { primary: '#0d9488', secondary: '#115e59', text: '#f0fdfa' }, // ティール
-      { primary: '#ca8a04', secondary: '#854d0e', text: '#fefce8' }, // ゴールド
-      { primary: '#9333ea', secondary: '#6b21a8', text: '#faf5ff' }  // パープル
+      { primary: '#6e2329', secondary: '#451418', text: '#f5ecec' }, // ディープレッド
+      { primary: '#1c2129', secondary: '#11141a', text: '#e5e7eb' }, // ダークスレート
+      { primary: '#243447', secondary: '#15202c', text: '#e6edf5' }, // スチールネイビー
+      { primary: '#5c4624', secondary: '#382a15', text: '#f5efe2' }, // アンティークブラス
+      { primary: '#243d33', secondary: '#14241e', text: '#e4efe9' }, // フォレストスレート
+      { primary: '#3b2b47', secondary: '#24192c', text: '#efe8f5' }, // ダークプラム
+      { primary: '#593326', secondary: '#361e16', text: '#f5eae6' }, // テラコッタブラウン
+      { primary: '#2b323d', secondary: '#181c22', text: '#e5e7eb' }, // ガンメタル
+      { primary: '#474027', secondary: '#2b2617', text: '#f2efe4' }, // オリーブブロンズ
+      { primary: '#223842', secondary: '#132128', text: '#e3eef2' }, // ディープティール
+      { primary: '#4a2531', secondary: '#2c151d', text: '#f5e8ec' }, // ワインチャコール
+      { primary: '#2f3828', secondary: '#1c2218', text: '#e8ede4' }  // モスチャコール
     ];
+
+    // 距離（正規化半径 0.0 〜 1.0）によるゾーン分類（同心円リング線は描画せず内部判定のみに使用）
+    const ZONES = {
+      centerMax: 0.24,
+      midMax: 0.64,
+      outerMax: 1.0
+    };
+
+    function classifyRing(normR) {
+      if (normR > ZONES.outerMax) {
+        return {
+          key: 'miss',
+          tier: 'miss',
+          label: 'OUT OF BOARD',
+          desc: 'ボードの外周ラインを越えて着弾しました',
+          badgeClass: 'bg-rose-950 text-rose-200 border border-rose-800/70'
+        };
+      }
+      if (normR <= ZONES.centerMax) {
+        return {
+          key: 'center',
+          tier: 'bull',
+          label: 'CENTER CORE',
+          desc: '中央エリアの深部へ着弾しました',
+          badgeClass: 'bg-amber-950 text-amber-200 border border-amber-700/60'
+        };
+      }
+      if (normR <= ZONES.midMax) {
+        return {
+          key: 'mid',
+          tier: 'inner',
+          label: 'INNER ZONE',
+          desc: '中腹エリアへしっかり着弾しました',
+          badgeClass: 'bg-stone-800 text-stone-100 border border-stone-600'
+        };
+      }
+      return {
+        key: 'outer',
+        tier: 'normal',
+        label: 'OUTER ZONE',
+        desc: '外周エリアへ着弾しました',
+        badgeClass: 'bg-stone-900 text-stone-300 border border-stone-700'
+      };
+    }
 
     const appState = {
       sectors: [...DEFAULT_SECTORS],
@@ -416,6 +457,9 @@
       sensorPermissionState: 'idle', // 'idle' | 'granted' | 'denied' | 'unsupported'
       isThrowing: false,
       currentPower: 0,
+      currentDrift: 0, // -1.0 (左ズレ) 〜 0.0 (中心) 〜 +1.0 (右ズレ)
+      aimBias: 0,      // -1.0 〜 +1.0（左右狙い・傾きバイアス）
+      tiltGamma: 0,    // DeviceOrientation gamma (-45〜45度想定)
       isChargingHold: false,
       chargeStartTime: 0,
       chargeAnimId: null,
@@ -423,12 +467,13 @@
       shakeBurstActive: false,
       shakeBurstTimer: null,
       shakePeakAccel: 0,
+      shakeLateralImpulse: 0,
       lastShakeTime: 0,
       gravityBaseline: { x: 0, y: 0, z: 9.81 },
       hasGravitySample: false,
       // 飛行・着弾状態
       flight: null, // 飛行中データ
-      landedDart: null, // 着弾中のダーツ情報 { normR, angle, sectorIndex, ringInfo, bouncePhase, wobbleAngle, power }
+      landedDart: null, // 着弾中のダーツ情報 { normR, angle, sectorIndex, ringInfo, bouncePhase, wobbleAngle, power, drift }
       hitHighlight: null // 着弾ハイライト演出
     };
 
@@ -450,6 +495,11 @@
       meterLabel: document.getElementById('meterLabel'),
       powerValue: document.getElementById('powerValue'),
       powerBarFill: document.getElementById('powerBarFill'),
+      driftValue: document.getElementById('driftValue'),
+      driftThumb: document.getElementById('driftThumb'),
+      driftCallout: document.getElementById('driftCallout'),
+      aimSlider: document.getElementById('aimSlider'),
+      aimSliderVal: document.getElementById('aimSliderVal'),
       resultOverlay: document.getElementById('resultOverlay'),
       resultRingTag: document.getElementById('resultRingTag'),
       resultPowerTag: document.getElementById('resultPowerTag'),
@@ -691,15 +741,62 @@
     }
 
     /**
-     * 加速度イベントから「重力除去除去後の純粋な振り加速度 (m/s^2)」を算出する
+     * 左右のズレ (-1.0〜+1.0) をメーター・照準・日本語コールアウトへ反映する
      */
-    function extractShakeMagnitude(event) {
+    function setDriftIndicator(driftVal, customCallout = null) {
+      const clamped = Math.max(-1, Math.min(1, Number(driftVal) || 0));
+      appState.currentDrift = clamped;
+
+      // 中心 50% を基準に左右へ移動（-1 -> 6%, +1 -> 94%）
+      const pct = 50 + clamped * 44;
+      if (dom.driftThumb) {
+        dom.driftThumb.style.left = `${pct}%`;
+      }
+
+      const absD = Math.abs(clamped);
+      const signedPct = Math.round(clamped * 100);
+      if (dom.driftValue) {
+        if (absD < 0.06) {
+          dom.driftValue.textContent = '±0%';
+          dom.driftValue.className = 'text-xs font-extrabold tabular-nums text-stone-200';
+        } else {
+          dom.driftValue.textContent = `${signedPct > 0 ? '+' : ''}${signedPct}%`;
+          dom.driftValue.className =
+            absD > 0.55
+              ? 'text-xs font-extrabold tabular-nums text-rose-300'
+              : 'text-xs font-extrabold tabular-nums text-amber-200';
+        }
+      }
+
+      if (dom.driftCallout) {
+        if (customCallout) {
+          dom.driftCallout.textContent = customCallout;
+        } else if (absD < 0.14) {
+          dom.driftCallout.textContent = 'センターライン';
+          dom.driftCallout.className = 'text-[11px] font-bold text-stone-200';
+        } else if (clamped < 0) {
+          dom.driftCallout.textContent = absD > 0.55 ? '大きく左へ' : 'やや左へ';
+          dom.driftCallout.className = 'text-[11px] font-bold text-stone-300';
+        } else {
+          dom.driftCallout.textContent = absD > 0.55 ? '大きく右へ' : 'やや右へ';
+          dom.driftCallout.className = 'text-[11px] font-bold text-amber-200/90';
+        }
+      }
+    }
+
+    /**
+     * 加速度イベントから「重力除去後の純粋な振り加速度 (m/s^2)」と「左右(X)加速度成分」を算出する
+     */
+    function extractShakeMetrics(event) {
       const acc = event.acceleration;
       if (acc && typeof acc.x === 'number' && typeof acc.y === 'number' && typeof acc.z === 'number') {
         const hasValidLinear =
           Math.abs(acc.x) > 0.01 || Math.abs(acc.y) > 0.01 || Math.abs(acc.z) > 0.01;
         if (hasValidLinear) {
-          return Math.sqrt(acc.x * acc.x + acc.y * acc.y + acc.z * acc.z);
+          return {
+            mag: Math.sqrt(acc.x * acc.x + acc.y * acc.y + acc.z * acc.z),
+            xAcc: acc.x
+          };
         }
       }
 
@@ -718,19 +815,19 @@
         const dx = inc.x - appState.gravityBaseline.x;
         const dy = inc.y - appState.gravityBaseline.y;
         const dz = inc.z - appState.gravityBaseline.z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return {
+          mag: Math.sqrt(dx * dx + dy * dy + dz * dz),
+          xAcc: dx
+        };
       }
 
-      return 0;
+      return { mag: 0, xAcc: 0 };
     }
 
     /**
      * 振り加速度 (m/s^2) を 0〜100 のパワー値へ変換
      */
     function accelToPower(peakAccel) {
-      // 弱めの振り: ~6 m/s^2 -> 25前後
-      // しっかり振り: ~18 m/s^2 -> 65前後
-      // 豪快な振り: ~32+ m/s^2 -> 100
       const minAccel = 4.5;
       const maxAccel = 30.0;
       const normalized = (peakAccel - minAccel) / (maxAccel - minAccel);
@@ -738,24 +835,42 @@
       return Math.max(12, Math.min(100, Math.round(curved * 100)));
     }
 
+    /**
+     * 横方向の加速度積算・傾きバイアス・スライダー操作から左右ズレ (-1.0〜+1.0) を算出
+     */
+    function computeDriftFromShakeAndTilt(lateralImpulse, peakAccel) {
+      // 横方向インパルスを正規化（右=+ / 左=-）
+      const impulseNorm = Math.max(-1, Math.min(1, lateralImpulse / 8.5));
+      // 大きく振るほど横ブレの増幅がわずかに乗る
+      const shakeAmplify = 0.75 + (Math.min(30, peakAccel) / 30) * 0.45;
+      // 端末の左右傾き（gamma: -35〜+35度）による微調整バイアス
+      const tiltBias = Math.max(-0.45, Math.min(0.45, appState.tiltGamma / 45));
+      // 手動エイムスライダー値
+      const manualAim = appState.aimBias;
+
+      const combined = impulseNorm * shakeAmplify + tiltBias * 0.65 + manualAim;
+      return Math.max(-1, Math.min(1, combined));
+    }
+
     function handleDeviceMotion(event) {
       if (!appState.sensorEnabled) return;
       if (appState.isThrowing || appState.isChargingHold) return;
 
-      // 結果表示中は誤爆防止のため少しクールダウン（結果が出ていてもすぐ振れるようにしたい場合は閾値を少し上げる）
       const now = performance.now();
       if (now - appState.lastShakeTime < 450 && !appState.shakeBurstActive) {
         return;
       }
 
-      const mag = extractShakeMagnitude(event);
-      const shakeThreshold = 6.5; // 振り始めとみなす加速度しきい値 (m/s^2)
+      const { mag, xAcc } = extractShakeMetrics(event);
+      const shakeThreshold = 6.5;
 
       if (!appState.shakeBurstActive && mag >= shakeThreshold) {
-        // 400ms のバーストウィンドウを開始してピーク値を計測
+        // 400ms のバーストウィンドウを開始してピーク強さと左右の横ズレを計測
         appState.shakeBurstActive = true;
         appState.shakePeakAccel = mag;
-        setPowerMeter(accelToPower(mag), '<span class="text-amber-300 font-extrabold">🔥 振り計測中...</span>');
+        appState.shakeLateralImpulse = xAcc * 0.08;
+        setPowerMeter(accelToPower(mag), '<span class="text-amber-200 font-extrabold">振り計測中...</span>');
+        setDriftIndicator(computeDriftFromShakeAndTilt(appState.shakeLateralImpulse, appState.shakePeakAccel));
 
         if (appState.shakeBurstTimer) {
           clearTimeout(appState.shakeBurstTimer);
@@ -764,28 +879,52 @@
         appState.shakeBurstTimer = setTimeout(() => {
           appState.shakeBurstActive = false;
           const finalPower = accelToPower(appState.shakePeakAccel);
+          const finalDrift = computeDriftFromShakeAndTilt(
+            appState.shakeLateralImpulse,
+            appState.shakePeakAccel
+          );
           appState.lastShakeTime = performance.now();
           appState.shakePeakAccel = 0;
+          appState.shakeLateralImpulse = 0;
 
           if (!appState.isThrowing) {
-            setPowerMeter(finalPower, '<span class="text-cyan-300 font-bold">🎯 スロー発射！</span>');
-            launchDart(finalPower, 'shake');
+            setPowerMeter(finalPower, '<span class="text-stone-200 font-bold">スロー発射</span>');
+            setDriftIndicator(finalDrift);
+            launchDart(finalPower, 'shake', finalDrift);
           }
         }, 400);
       } else if (appState.shakeBurstActive) {
         if (mag > appState.shakePeakAccel) {
           appState.shakePeakAccel = mag;
-          setPowerMeter(
-            accelToPower(appState.shakePeakAccel),
-            '<span class="text-amber-300 font-extrabold">🔥 ピーク計測中...</span>'
-          );
+        }
+        // 横方向加速度を符号付きで累積
+        appState.shakeLateralImpulse += xAcc * 0.045;
+        setPowerMeter(
+          accelToPower(appState.shakePeakAccel),
+          '<span class="text-amber-200 font-extrabold">ピーク＆横ズレ計測中...</span>'
+        );
+        setDriftIndicator(
+          computeDriftFromShakeAndTilt(appState.shakeLateralImpulse, appState.shakePeakAccel)
+        );
+      }
+    }
+
+    function handleDeviceOrientation(event) {
+      if (!appState.sensorEnabled) return;
+      if (typeof event.gamma === 'number') {
+        appState.tiltGamma = Math.max(-45, Math.min(45, event.gamma));
+        if (!appState.isThrowing && !appState.shakeBurstActive && !appState.isChargingHold) {
+          const liveBias = Math.max(-1, Math.min(1, appState.tiltGamma / 40 + appState.aimBias));
+          setDriftIndicator(liveBias);
         }
       }
     }
 
     function attachMotionListener() {
       window.removeEventListener('devicemotion', handleDeviceMotion);
+      window.removeEventListener('deviceorientation', handleDeviceOrientation);
       window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+      window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
       appState.sensorEnabled = true;
       appState.sensorPermissionState = 'granted';
       appState.hasGravitySample = false;
@@ -805,31 +944,48 @@
         return;
       }
 
-      // iOS 13+ の requestPermission() が存在する場合、タップイベント内で直接呼ぶ
-      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      const hasMotionPerm = typeof DeviceMotionEvent.requestPermission === 'function';
+      const hasOrientPerm =
+        typeof window.DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function';
+
+      if (hasMotionPerm || hasOrientPerm) {
         try {
-          const permissionPromise = DeviceMotionEvent.requestPermission();
-          if (permissionPromise && typeof permissionPromise.then === 'function') {
-            permissionPromise
-              .then((state) => {
-                if (state === 'granted') {
-                  attachMotionListener();
-                  soundFX.playResultChime('normal');
-                  showToast('センサー準備完了！スマホを振ってダーツを投げよう');
-                } else {
-                  appState.sensorEnabled = false;
-                  appState.sensorPermissionState = 'denied';
-                  updateSensorBadgeUI();
-                  showToast('センサーが許可されませんでした。チャージ投擲ボタンでも遊べます');
-                }
-              })
-              .catch(() => {
+          const promises = [];
+          if (hasMotionPerm) {
+            promises.push(DeviceMotionEvent.requestPermission());
+          }
+          if (hasOrientPerm) {
+            promises.push(DeviceOrientationEvent.requestPermission());
+          }
+
+          Promise.all(promises)
+            .then((results) => {
+              const motionGranted = !hasMotionPerm || results[0] === 'granted';
+              const orientGranted =
+                !hasOrientPerm || (hasMotionPerm ? results[1] === 'granted' : results[0] === 'granted');
+
+              if (motionGranted) {
+                attachMotionListener();
+                soundFX.playResultChime('normal');
+                showToast(
+                  orientGranted
+                    ? 'モーション＆傾きセンサー準備完了！振って投げよう'
+                    : 'モーションセンサー準備完了！振って投げよう'
+                );
+              } else {
+                appState.sensorEnabled = false;
                 appState.sensorPermissionState = 'denied';
                 updateSensorBadgeUI();
-                showToast('センサー許可ダイアログを完了できませんでした');
-              });
-            return;
-          }
+                showToast('センサーが許可されませんでした。チャージ投擲ボタンでも遊べます');
+              }
+            })
+            .catch(() => {
+              appState.sensorPermissionState = 'denied';
+              updateSensorBadgeUI();
+              showToast('センサー許可ダイアログを完了できませんでした');
+            });
+          return;
         } catch (err) {
           appState.sensorPermissionState = 'denied';
           updateSensorBadgeUI();
@@ -838,11 +994,25 @@
         }
       }
 
-      // Android / デスクトップなど requestPermission 不要な環境
       attachMotionListener();
       soundFX.playResultChime('normal');
-      showToast('モーションセンサーを有効化しました！振って投げてみてください');
+      showToast('モーション＆傾きセンサーを有効化しました！振って投げてみてください');
     });
+
+    // 左右狙い/ズレ調整スライダー（PCやテスト時に左右ズレを直感的に確認可能）
+    if (dom.aimSlider) {
+      dom.aimSlider.addEventListener('input', (e) => {
+        const raw = Number(e.target.value) / 100; // -1.0 〜 +1.0
+        appState.aimBias = Math.max(-1, Math.min(1, raw));
+        if (dom.aimSliderVal) {
+          const pct = Math.round(appState.aimBias * 100);
+          dom.aimSliderVal.textContent = pct === 0 ? '中央 (0%)' : pct < 0 ? `左 ${pct}%` : `右 +${pct}%`;
+        }
+        if (!appState.isThrowing && !appState.shakeBurstActive && !appState.isChargingHold) {
+          setDriftIndicator(appState.aimBias);
+        }
+      });
+    }
 
     // --- 4. 長押しチャージ & テスト投擲フォールバック ---
     function startHoldCharge(e) {
@@ -859,7 +1029,6 @@
       const updateCharge = (now) => {
         if (!appState.isChargingHold) return;
         const elapsed = now - appState.chargeStartTime;
-        // 1.3秒で100まで到達し、その後は往復（ピンポン）して狙いやすくする
         const cycleMs = 1300;
         const rawRatio = elapsed / cycleMs;
         let powerVal;
@@ -870,7 +1039,13 @@
           powerVal = pingPong <= 1 ? (1 - pingPong) * 100 : (pingPong - 1) * 100;
         }
         const clamped = Math.max(10, Math.min(100, Math.round(powerVal)));
-        setPowerMeter(clamped, '<span class="text-amber-300 font-extrabold">🔋 パワーチャージ中...</span>');
+        setPowerMeter(clamped, '<span class="text-amber-200 font-extrabold">パワーチャージ中...</span>');
+
+        // チャージ中も微妙な手ブレ（左右ウォブル）＋エイムバイアスをリアルタイム表示
+        const autoWobble = Math.sin(elapsed * 0.011) * 0.22;
+        const liveDrift = Math.max(-1, Math.min(1, appState.aimBias + autoWobble));
+        setDriftIndicator(liveDrift);
+
         appState.chargeAnimId = requestAnimationFrame(updateCharge);
       };
 
@@ -889,7 +1064,8 @@
       dom.holdChargeLabel.textContent = '長押しチャージで投げる';
 
       const throwPower = Math.max(15, appState.currentPower || 45);
-      launchDart(throwPower, 'charge');
+      const finalDrift = appState.currentDrift;
+      launchDart(throwPower, 'charge', finalDrift);
     }
 
     dom.holdChargeBtn.addEventListener('pointerdown', startHoldCharge);
@@ -900,109 +1076,51 @@
       if (appState.isThrowing) return;
       soundFX.ensureContext();
       hideResultOverlay();
-      // ランダムまたは中〜強めのテストパワー
       const randomPower = Math.floor(22 + Math.random() * 76);
-      setPowerMeter(randomPower, '<span class="text-cyan-300 font-bold">⚡ テスト投擲</span>');
-      launchDart(randomPower, 'test');
+      const randomDrift = Math.max(
+        -1,
+        Math.min(1, appState.aimBias + (Math.random() * 2 - 1) * 0.65)
+      );
+      setPowerMeter(randomPower, '<span class="text-stone-200 font-bold">テスト投擲</span>');
+      setDriftIndicator(randomDrift);
+      launchDart(randomPower, 'test', randomDrift);
     });
 
-    // --- 5. HTML5 Canvas ダーツボード描画 & ダーツ飛行/着弾アニメーション ---
+    // --- 5. HTML5 Canvas ルーレットボード描画 & ダーツ飛行/着弾アニメーション ---
     /**
-     * 同心円リングの定義（正規化半径 0.0 〜 1.0）
-     * 0.00 - 0.14 : BULL（中心ブル / 超高倍率・特別演出）
-     * 0.14 - 0.44 : INNER RING（内リング / 狙い目ゾーン）
-     * 0.44 - 0.78 : MIDDLE RING（中リング / 標準ヒットゾーン）
-     * 0.78 - 0.94 : OUTER RING（外リング / 弱め・際どいゾーン）
-     * 0.94 - 1.00 : DOUBLE / EDGE（最外周リング / 振りすぎ注意ゾーン）
-     * > 1.00       : MISS（ボード外・場外）
+     * パワー (0-100) と左右ズレ (-1.0〜+1.0) から着弾半径（正規化 0.0 〜 1.14）と着弾角度を決定する
      */
-    const RINGS = {
-      bullMax: 0.14,
-      innerMax: 0.44,
-      middleMax: 0.78,
-      outerMax: 0.94,
-      boardMax: 1.0
-    };
-
-    function classifyRing(normR) {
-      if (normR > RINGS.boardMax) {
-        return {
-          key: 'miss',
-          label: 'OUT OF BOARD（場外）',
-          badgeClass: 'bg-rose-500 text-white',
-          tier: 'miss',
-          desc: '振りすぎてボードの外枠へ！もう一度狙ってみよう。'
-        };
-      }
-      if (normR <= RINGS.bullMax) {
-        return {
-          key: 'bull',
-          label: 'BULLSEYE（中心ブル！）',
-          badgeClass: 'bg-gradient-to-r from-amber-300 to-rose-400 text-slate-950',
-          tier: 'bull',
-          desc: 'ど真ん中ブルに直撃！最高のキレ味です！'
-        };
-      }
-      if (normR <= RINGS.innerMax) {
-        return {
-          key: 'inner',
-          label: 'INNER RING（内リング）',
-          badgeClass: 'bg-emerald-400 text-slate-950',
-          tier: 'inner',
-          desc: '内側の好ポジションにしっかり命中！'
-        };
-      }
-      if (normR <= RINGS.middleMax) {
-        return {
-          key: 'middle',
-          label: 'MIDDLE RING（中リング）',
-          badgeClass: 'bg-cyan-400 text-slate-950',
-          tier: 'normal',
-          desc: 'メインのターゲットリングにヒット！'
-        };
-      }
-      return {
-        key: 'outer',
-        label: 'OUTER RING（外周リング）',
-        badgeClass: 'bg-amber-400 text-slate-950',
-        tier: 'normal',
-        desc: '外周リングにギリギリ着弾！'
-      };
-    }
-
-    /**
-     * パワー (0-100) から着弾半径（正規化 0.0 〜 1.12）と角度を決定する
-     * ポイント：
-     * - パワーが弱すぎると外周側〜中リング付近になりやすい
-     * - パワーが中〜強（約45〜82）だと内リング〜BULLに近づきやすい
-     * - パワーが極端に高い（85〜100）とオーバーシュートして外周〜場外(MISS)も起きるスリル設計
-     */
-    function computeLandingTarget(power) {
+    function computeLandingTarget(power, drift = 0) {
       const p = Math.max(0, Math.min(100, power)) / 100; // 0.0 〜 1.0
+      const d = Math.max(-1, Math.min(1, drift)); // -1.0 (左) 〜 +1.0 (右)
 
-      // 狙い中心半径：p=0.68 付近で BULL (0.05) に最も近づき、p=1.0 では 1.06 (場外付近) へ伸びる
       const sweetSpot = 0.68;
-      const distFromSweet = Math.abs(p - sweetSpot);
       let baseRadius;
 
       if (p >= sweetSpot) {
-        // 0.68 -> 1.0 の間は 0.05 -> 1.08 へ急上昇（振りすぎオーバーシュート）
         const overRatio = (p - sweetSpot) / (1 - sweetSpot);
         baseRadius = 0.05 + Math.pow(overRatio, 1.15) * 1.03;
       } else {
-        // 0.0 -> 0.68 の間は 0.88 -> 0.05 へ近づく
         const underRatio = p / sweetSpot;
         baseRadius = 0.88 * Math.pow(1 - underRatio, 1.15) + 0.05;
       }
 
-      // 自然な手ブレ・散らばり（パワーが高いほど少しブレ幅が増える）
-      const scatterR = (Math.random() - 0.5) * (0.14 + p * 0.14);
-      const finalNormR = Math.max(0.015, Math.min(1.12, baseRadius + scatterR));
+      // わずかな自然ブレ
+      const scatterR = (Math.random() - 0.5) * (0.09 + p * 0.08);
+      const radialMag = Math.max(0.02, Math.min(1.14, baseRadius + scatterR));
 
-      // 着弾角度（ラジアン、-PI 〜 PI、上方向を -PI/2 とする）
-      const angle = (Math.random() * 2 - 1) * Math.PI;
+      // 基本は上方向 (-PI/2) へ投げ、左右ズレ (d) によって横方向へオフセット
+      const lateralOffset = d * 0.62 + (Math.random() - 0.5) * 0.05;
+      // 半径方向にも横ズレの分だけ外へ引っ張られる（大きく左右に振ると場外になりやすい）
+      const finalNormR = Math.min(1.16, Math.sqrt(radialMag * radialMag + lateralOffset * lateralOffset * 0.42));
 
-      return { normR: finalNormR, angle };
+      // 真上 (-PI/2) を基準に左右へ傾けた角度 (-PI 〜 PI)
+      const angle = Math.atan2(
+        -Math.max(0.28, 1.0 - Math.abs(lateralOffset) * 0.45),
+        lateralOffset
+      );
+
+      return { normR: finalNormR, angle, drift: d, lateralOffset };
     }
 
     /**
@@ -1012,18 +1130,16 @@
     function getSectorIndexAtAngle(angle) {
       const count = appState.sectors.length;
       const slice = (Math.PI * 2) / count;
-      // 真上 (-PI/2) からの時計回りオフセット (0 〜 2PI)
       let rel = (angle + Math.PI / 2) % (Math.PI * 2);
       if (rel < 0) rel += Math.PI * 2;
-      // セクター0の中心が rel=0 になるよう半スライスずらす
       const shifted = (rel + slice / 2) % (Math.PI * 2);
       return Math.floor(shifted / slice) % count;
     }
 
     /**
-     * ダーツの投擲アニメーションを開始
+     * ダーツの投擲アニメーションを開始（左右ズレに応じた横カーブ軌道を含む）
      */
-    function launchDart(power, source = 'shake') {
+    function launchDart(power, source = 'shake', drift = 0) {
       if (appState.isThrowing) return;
 
       appState.isThrowing = true;
@@ -1031,18 +1147,21 @@
       appState.hitHighlight = null;
       hideResultOverlay();
 
-      const target = computeLandingTarget(power);
+      const target = computeLandingTarget(power, drift);
       const sectorIndex = getSectorIndexAtAngle(target.angle);
       const ringInfo = classifyRing(target.normR);
 
-      // 画面手前下からボード目標地点へ飛ぶアニメーション
-      const startNormX = (Math.random() - 0.5) * 0.45;
-      const startNormY = 1.38; // ボード下端より手前
+      // 画面手前下からボード目標地点へ飛ぶアニメーション（左右ズレを反映した始点＆カーブ制御）
+      const startNormX = target.drift * 0.24 + (Math.random() - 0.5) * 0.14;
+      const startNormY = 1.38;
 
       const endNormX = Math.cos(target.angle) * target.normR;
       const endNormY = Math.sin(target.angle) * target.normR;
 
-      const durationMs = Math.max(360, 560 - power * 1.4);
+      // 飛行中盤で左右ズレ方向に横カーブする制御量
+      const curveBendX = target.drift * 0.28;
+
+      const durationMs = Math.max(380, 580 - power * 1.35);
 
       appState.flight = {
         startTime: performance.now(),
@@ -1051,13 +1170,15 @@
         startY: startNormY,
         endX: endNormX,
         endY: endNormY,
+        curveBendX,
         targetNormR: target.normR,
         targetAngle: target.angle,
         sectorIndex,
         ringInfo,
         power,
+        drift: target.drift,
         source,
-        spinDir: Math.random() < 0.5 ? 1 : -1
+        spinDir: target.drift >= 0 ? 1 : -1
       };
 
       soundFX.playWhoosh(power);
@@ -1077,6 +1198,7 @@
         sectorIndex: flight.sectorIndex,
         ringInfo: flight.ringInfo,
         power: flight.power,
+        drift: flight.drift,
         hitTime: performance.now(),
         bounceAmp: isMiss ? 0.04 : 0.032
       };
@@ -1085,40 +1207,47 @@
         sectorIndex: flight.sectorIndex,
         ringInfo: flight.ringInfo,
         normR: flight.targetNormR,
+        targetAngle: flight.targetAngle,
         startTime: performance.now(),
-        durationMs: 1100
+        durationMs: 1200
       };
 
       soundFX.playThud(isMiss);
 
-      // 画面をわずかに揺らす
       dom.boardStage.classList.remove('impact-shake');
       void dom.boardStage.offsetWidth;
       dom.boardStage.classList.add('impact-shake');
 
-      // 少し間をおいてファンファーレ＆結果カード表示
       setTimeout(() => {
         soundFX.playResultChime(flight.ringInfo.tier);
         showResultOverlay(flight);
       }, 170);
 
       setPowerMeter(flight.power, '<span class="text-slate-300 font-semibold">着弾完了！</span>');
+      setDriftIndicator(flight.drift);
     }
 
     function showResultOverlay(flight) {
       const sectorName = appState.sectors[flight.sectorIndex] || '項目';
       const isMiss = flight.ringInfo.key === 'miss';
+      const driftPct = Math.round((flight.drift || 0) * 100);
+      const driftText =
+        Math.abs(driftPct) < 12
+          ? '左右ズレ：ドンピシャ'
+          : driftPct < 0
+            ? `左右ズレ：左に ${Math.abs(driftPct)}%`
+            : `左右ズレ：右に ${driftPct}%`;
 
       dom.resultRingTag.textContent = flight.ringInfo.label;
       dom.resultRingTag.className = `px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide uppercase ${flight.ringInfo.badgeClass}`;
-      dom.resultPowerTag.textContent = `パワー ${flight.power}`;
+      dom.resultPowerTag.textContent = `パワー ${flight.power} / ${driftText}`;
 
       if (isMiss) {
         dom.resultMainText.textContent = '場外（MISS）！';
-        dom.resultDetailText.textContent = `「${sectorName}」のライン外へ飛びました。力加減を調整しよう！`;
+        dom.resultDetailText.textContent = `「${sectorName}」付近のライン外へ着弾（${driftText}）。力加減と左右の振りを調整しよう！`;
       } else {
         dom.resultMainText.textContent = sectorName;
-        dom.resultDetailText.textContent = flight.ringInfo.desc;
+        dom.resultDetailText.textContent = `${flight.ringInfo.desc}（${driftText}）`;
       }
 
       dom.resultOverlay.classList.remove('hidden');
@@ -1131,7 +1260,7 @@
     dom.closeResultBtn.addEventListener('click', hideResultOverlay);
     dom.throwAgainBtn.addEventListener('click', () => {
       hideResultOverlay();
-      setPowerMeter(0, '<span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span><span>スローパワー（距離・狙い）</span>');
+      setPowerMeter(0, '<span class="inline-block w-2 h-2 rounded-full bg-amber-300/80"></span><span>スローパワー（飛距離・深さ）</span>');
       showToast('スマホを振るか、ボタンを押して次の一投！');
     });
 
@@ -1152,32 +1281,39 @@
     window.addEventListener('resize', resizeCanvas);
 
     /**
-     * ダーツボード全体を描画する
+     * リアルな素材感のルーレットボードを描画する（黄色・白の同心円リング／的円は描画しない）
      */
     function drawDartboard(now) {
       const size = canvasLogicalSize;
       const cx = size / 2;
       const cy = size / 2;
-      // 外枠余白を確保したボード最大半径
       const boardRadius = size * 0.445;
 
       ctx.save();
 
-      // 外側のダークメタルリング＆影
-      const outerGlow = ctx.createRadialGradient(cx, cy, boardRadius * 0.85, cx, cy, size * 0.5);
-      outerGlow.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
-      outerGlow.addColorStop(0.7, 'rgba(30, 41, 59, 0.85)');
-      outerGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
-      ctx.fillStyle = outerGlow;
+      // 盤面全体の深いドロップシャドウ
+      const shadowGrad = ctx.createRadialGradient(cx, cy + size * 0.02, boardRadius * 0.7, cx, cy, size * 0.5);
+      shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
+      shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = shadowGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy + size * 0.015, size * 0.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // メタルベゼルリング
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = Math.max(4, size * 0.022);
+      // 重厚なブラッシュドメタル／ダークスレート外枠ベゼル
+      const bezelGrad = ctx.createLinearGradient(cx - boardRadius, cy - boardRadius, cx + boardRadius, cy + boardRadius);
+      bezelGrad.addColorStop(0, '#3f4652');
+      bezelGrad.addColorStop(0.5, '#1b1f26');
+      bezelGrad.addColorStop(1, '#2d333d');
+      ctx.fillStyle = bezelGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, boardRadius * 1.03, 0, Math.PI * 2);
+      ctx.arc(cx, cy, boardRadius * 1.045, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(200, 164, 93, 0.25)';
+      ctx.lineWidth = Math.max(1, size * 0.003);
+      ctx.beginPath();
+      ctx.arc(cx, cy, boardRadius * 1.045, 0, Math.PI * 2);
       ctx.stroke();
 
       // セクター描画（0番目が真上 -PI/2 に来るよう開始角を調整）
@@ -1194,16 +1330,15 @@
           appState.hitHighlight.sectorIndex === i &&
           appState.hitHighlight.ringInfo.key !== 'miss';
 
-        // 放射状グラデーションで立体感を出す
-        const secGrad = ctx.createRadialGradient(cx, cy, boardRadius * 0.08, cx, cy, boardRadius);
+        // 中心から外周へわずかに暗くなる落ち着いたグラデーション（リング線なし）
+        const secGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, boardRadius);
         if (isHighlighted) {
-          const pulse = 0.65 + 0.35 * Math.sin((now - appState.hitHighlight.startTime) * 0.018);
-          secGrad.addColorStop(0, '#fef08a');
-          secGrad.addColorStop(0.45, palette.primary);
-          secGrad.addColorStop(1, `rgba(251, 191, 36, ${0.45 * pulse + 0.35})`);
+          const pulse = 0.75 + 0.25 * Math.sin((now - appState.hitHighlight.startTime) * 0.014);
+          secGrad.addColorStop(0, palette.primary);
+          secGrad.addColorStop(1, `rgba(200, 164, 93, ${0.28 * pulse})`);
         } else {
           secGrad.addColorStop(0, palette.primary);
-          secGrad.addColorStop(0.72, palette.primary);
+          secGrad.addColorStop(0.65, palette.primary);
           secGrad.addColorStop(1, palette.secondary);
         }
 
@@ -1214,108 +1349,118 @@
         ctx.closePath();
         ctx.fill();
 
-        // セクター境界線（ワイヤー風）
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.26)';
-        ctx.lineWidth = Math.max(1.2, size * 0.004);
+        // 繊細なセクター仕切り線（落ち着いた真鍮・ダークメタル調）
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
+        ctx.lineWidth = Math.max(1, size * 0.003);
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(cx + Math.cos(a0) * boardRadius, cy + Math.sin(a0) * boardRadius);
         ctx.stroke();
 
-        // セクターラベル描画（中〜外リングの中間あたりに配置）
+        // 外周の極細目盛りティック（円環ではなく外縁の短い刻み線のみ）
+        const tickOuter = boardRadius * 0.995;
+        const tickInner = boardRadius * 0.955;
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+        ctx.lineWidth = Math.max(1, size * 0.0035);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * tickInner, cy + Math.sin(a0) * tickInner);
+        ctx.lineTo(cx + Math.cos(a0) * tickOuter, cy + Math.sin(a0) * tickOuter);
+        ctx.stroke();
+
+        // セクターラベル描画
         const midAngle = (a0 + a1) / 2;
-        const labelRadius = boardRadius * 0.61;
+        const labelRadius = boardRadius * 0.58;
         const lx = cx + Math.cos(midAngle) * labelRadius;
         const ly = cy + Math.sin(midAngle) * labelRadius;
 
         ctx.save();
         ctx.translate(lx, ly);
-        // 読みやすさのため外側を向くように回転（下側で逆さまにならないよう調整）
         let rot = midAngle + Math.PI / 2;
         if (rot > Math.PI / 2 && rot < (Math.PI * 3) / 2) {
           rot += Math.PI;
         }
         ctx.rotate(rot);
 
-        const fontSize = Math.max(10, Math.min(15, (boardRadius * 0.14) * (6 / Math.max(6, count * 0.85))));
-        ctx.font = `900 ${fontSize}px 'Noto Sans JP', 'Inter', sans-serif`;
+        const fontSize = Math.max(10, Math.min(14.5, (boardRadius * 0.13) * (6 / Math.max(6, count * 0.85))));
+        ctx.font = `800 ${fontSize}px 'Noto Sans JP', 'Inter', sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        // 文字縁取りで視認性アップ
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(2, 6, 23, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(9, 11, 14, 0.85)';
         const labelText = appState.sectors[i] || '';
         const displayLabel = labelText.length > 7 ? `${labelText.slice(0, 6)}…` : labelText;
         ctx.strokeText(displayLabel, 0, 0);
 
-        ctx.fillStyle = isHighlighted ? '#ffffff' : palette.text;
+        ctx.fillStyle = isHighlighted ? '#fef3c7' : palette.text;
         ctx.fillText(displayLabel, 0, 0);
         ctx.restore();
       }
 
-      // 同心円リングの境界線を描画（OUTER / MIDDLE / INNER / BULL）
-      const ringRadii = [
-        { r: RINGS.outerMax, color: 'rgba(255, 255, 255, 0.35)', width: 1.5, dash: [4, 3] },
-        { r: RINGS.middleMax, color: 'rgba(255, 255, 255, 0.42)', width: 1.6, dash: [] },
-        { r: RINGS.innerMax, color: 'rgba(250, 204, 21, 0.75)', width: 2.0, dash: [] },
-        { r: RINGS.bullMax, color: '#fde047', width: 2.4, dash: [] }
-      ];
-
-      ringRadii.forEach((ring) => {
-        ctx.save();
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = ring.width;
-        ctx.setLineDash(ring.dash);
-        ctx.beginPath();
-        ctx.arc(cx, cy, boardRadius * ring.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      });
-
-      // 中心 BULLSEYE の描画
-      const bullR = boardRadius * RINGS.bullMax;
-      const bullGrad = ctx.createRadialGradient(
-        cx - bullR * 0.25,
-        cy - bullR * 0.25,
-        bullR * 0.08,
+      // 中心の重厚な金属ピボットキャップ（同心円・BULL文字は廃止）
+      const capRadius = Math.max(8, boardRadius * 0.065);
+      const capGrad = ctx.createRadialGradient(
+        cx - capRadius * 0.3,
+        cy - capRadius * 0.3,
+        capRadius * 0.1,
         cx,
         cy,
-        bullR
+        capRadius
       );
-      bullGrad.addColorStop(0, '#fef08a');
-      bullGrad.addColorStop(0.35, '#f43f5e');
-      bullGrad.addColorStop(1, '#881337');
+      capGrad.addColorStop(0, '#cbd5e1');
+      capGrad.addColorStop(0.55, '#475569');
+      capGrad.addColorStop(1, '#1e293b');
 
-      ctx.fillStyle = bullGrad;
+      ctx.fillStyle = capGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, bullR, 0, Math.PI * 2);
+      ctx.arc(cx, cy, capRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // BULL テキスト
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${Math.max(9, Math.round(bullR * 0.42))}px 'Inter', sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('BULL', cx, cy);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
-      // 着弾リングハイライトエフェクト
+      // 控えめな左右エイムガイド（投擲前・チャージ中）
+      if (!appState.flight) {
+        const previewDrift = appState.currentDrift;
+        const previewR = boardRadius * 0.52;
+        const aimAngle = -Math.PI / 2 + previewDrift * 0.85;
+        const ax = cx + Math.cos(aimAngle) * previewR;
+        const ay = cy + Math.sin(aimAngle) * previewR;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.36)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + boardRadius * 1.05);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(ax, ay, Math.max(4.5, size * 0.015), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 着弾波紋エフェクト（落ち着いたメタル／ゴールドトーン）
       if (appState.hitHighlight) {
         const elapsed = now - appState.hitHighlight.startTime;
         if (elapsed < appState.hitHighlight.durationMs) {
           const progress = elapsed / appState.hitHighlight.durationMs;
-          const alpha = 1 - progress;
+          const alpha = (1 - progress) * 0.65;
           const hitX = cx + Math.cos(appState.hitHighlight.targetAngle || 0) * boardRadius * appState.hitHighlight.normR;
           const hitY = cy + Math.sin(appState.hitHighlight.targetAngle || 0) * boardRadius * appState.hitHighlight.normR;
 
           ctx.save();
           ctx.strokeStyle =
             appState.hitHighlight.ringInfo.key === 'miss'
-              ? `rgba(251, 113, 133, ${alpha})`
-              : `rgba(250, 204, 21, ${alpha})`;
-          ctx.lineWidth = 3;
+              ? `rgba(248, 113, 113, ${alpha})`
+              : `rgba(212, 175, 55, ${alpha})`;
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(hitX, hitY, 8 + progress * 28, 0, Math.PI * 2);
+          ctx.arc(hitX, hitY, 6 + progress * 24, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         } else {
@@ -1328,19 +1473,19 @@
     }
 
     /**
-     * ダーツ矢（針・バレル・シャフト・フライト）を描画する
+     * リアルな重みのある金属ダーツ（スチールチップ・タングステンバレル・シャフト・フライト）を描画する
      */
-    function drawDartArrow(x, y, scale, tiltAngle, wobbleOffset = 0, shadowAlpha = 0.35) {
+    function drawDartArrow(x, y, scale, tiltAngle, wobbleOffset = 0, shadowAlpha = 0.42) {
       ctx.save();
 
-      // 影（ボード面または手前へオフセット）
+      // 盤面へ落ちるリアルな影
       ctx.save();
-      ctx.translate(x + 6 * scale, y + 10 * scale);
+      ctx.translate(x + 7 * scale, y + 12 * scale);
       ctx.rotate(tiltAngle);
       ctx.scale(scale, scale);
-      ctx.fillStyle = `rgba(2, 6, 23, ${shadowAlpha})`;
+      ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
       ctx.beginPath();
-      ctx.ellipse(0, 14, 7, 26, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 14, 6.5, 25, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -1349,66 +1494,67 @@
       ctx.rotate(tiltAngle);
       ctx.scale(scale, scale);
 
-      // スチールチップ（針先：y=0 から y=-12）
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 2.2;
+      // スチールチップ（y=0 から y=-12）
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(0, -12);
       ctx.stroke();
 
-      // バレル（金属グリップ部：y=-12 から y=-34）
-      const barrelGrad = ctx.createLinearGradient(-5, -24, 5, -24);
-      barrelGrad.addColorStop(0, '#64748b');
-      barrelGrad.addColorStop(0.5, '#f8fafc');
-      barrelGrad.addColorStop(1, '#475569');
+      // タングステンバレル（y=-12 から y=-34）
+      const barrelGrad = ctx.createLinearGradient(-4.5, -24, 4.5, -24);
+      barrelGrad.addColorStop(0, '#334155');
+      barrelGrad.addColorStop(0.35, '#cbd5e1');
+      barrelGrad.addColorStop(0.7, '#64748b');
+      barrelGrad.addColorStop(1, '#1e293b');
       ctx.fillStyle = barrelGrad;
       ctx.beginPath();
       ctx.roundRect(-4.2, -34, 8.4, 22, 2);
       ctx.fill();
 
       // グリップ刻み
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.1;
       for (let gy = -30; gy <= -16; gy += 3.5) {
         ctx.beginPath();
-        ctx.moveTo(-3.5, gy);
-        ctx.lineTo(3.5, gy);
+        ctx.moveTo(-3.4, gy);
+        ctx.lineTo(3.4, gy);
         ctx.stroke();
       }
 
-      // シャフト（y=-34 から y=-48）
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-2, -48, 4, 14);
+      // アルミ／ブラックシャフト（y=-34 から y=-48）
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(-1.8, -48, 3.6, 14);
 
-      // フライト（羽：y=-46 から y=-66）
-      ctx.fillStyle = '#fbbf24';
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 1.2;
+      // フライト（落ち着いたバーガンディ＆マットゴールド）
+      ctx.fillStyle = '#7f1d1d';
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 1;
 
       // 左羽
       ctx.beginPath();
-      ctx.moveTo(-2, -46);
-      ctx.lineTo(-14, -56);
-      ctx.lineTo(-11, -66);
-      ctx.lineTo(-2, -60);
+      ctx.moveTo(-1.8, -46);
+      ctx.lineTo(-13.5, -56);
+      ctx.lineTo(-10.5, -66);
+      ctx.lineTo(-1.8, -60);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       // 右羽
       ctx.beginPath();
-      ctx.moveTo(2, -46);
-      ctx.lineTo(14, -56);
-      ctx.lineTo(11, -66);
-      ctx.lineTo(2, -60);
+      ctx.moveTo(1.8, -46);
+      ctx.lineTo(13.5, -56);
+      ctx.lineTo(10.5, -66);
+      ctx.lineTo(1.8, -60);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // 中心尾翼ライン
-      ctx.fillStyle = '#f43f5e';
-      ctx.fillRect(-1.5, -65, 3, 19);
+      // 中心スパイン
+      ctx.fillStyle = '#d4af37';
+      ctx.fillRect(-1, -65, 2, 19);
 
       ctx.restore();
     }
@@ -1419,27 +1565,27 @@
     function renderLoop(now) {
       const { cx, cy, boardRadius } = drawDartboard(now);
 
-      // 1. 飛行中のダーツ描画＆更新
+      // 1. 飛行中のダーツ描画＆更新（左右ズレによる横カーブ軌道）
       if (appState.flight) {
         const f = appState.flight;
         const rawT = Math.min(1, (now - f.startTime) / f.durationMs);
-        // 飛び出し→着弾で減速するイージング
         const easedT = 1 - Math.pow(1 - rawT, 2.3);
 
-        const curNormX = f.startX + (f.endX - f.startX) * easedT;
+        const linearX = f.startX + (f.endX - f.startX) * easedT;
+        const curveX = Math.sin(rawT * Math.PI) * (f.curveBendX || 0);
+        const curNormX = linearX + curveX;
         const curNormY = f.startY + (f.endY - f.startY) * easedT;
 
-        // 放物線状の浮き上がり（手前ほど大きく、ボードに近づくにつれスケールが引き締まる）
         const arcLift = Math.sin(rawT * Math.PI) * 0.16;
         const px = cx + curNormX * boardRadius;
         const py = cy + (curNormY - arcLift) * boardRadius;
 
-        // 飛行中は手前(1.45倍)→着弾時(0.95倍)へパース変化
         const scale = 1.48 * (1 - easedT) + 0.95 * easedT;
 
-        // わずかなスピン＆傾き揺れ
         const wobble = Math.sin(rawT * Math.PI * 5) * 4.5 * (1 - easedT * 0.7) * f.spinDir;
-        const tilt = Math.sin(rawT * Math.PI * 3) * 0.22 * (1 - easedT * 0.6);
+        const tilt =
+          (f.drift || 0) * 0.35 * (1 - easedT * 0.5) +
+          Math.sin(rawT * Math.PI * 3) * 0.16 * (1 - easedT * 0.6);
 
         drawDartArrow(px, py, scale, tilt, wobble, 0.25 + easedT * 0.2);
 
@@ -1587,6 +1733,7 @@
       updateSoundButtonUI();
       updateSensorBadgeUI();
       setPowerMeter(0);
+      setDriftIndicator(0);
       requestAnimationFrame(renderLoop);
     });
   </script>
