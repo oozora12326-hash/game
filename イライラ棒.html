@@ -230,7 +230,7 @@
       transform: scale(0.95);
     }
 
-    /* Horror Jumpscare Overlay (~91% progress right before goal) */
+    /* Horror Jumpscare Overlay (~80% progress right before tighter stretch) */
     #jumpscareOverlay {
       position: fixed;
       inset: 0;
@@ -238,7 +238,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      background: #040002;
+      background: #030001;
       overflow: hidden;
       pointer-events: none;
     }
@@ -249,13 +249,13 @@
     }
 
     @keyframes horrorFlash {
-      0% { background: #050002; filter: contrast(1.35) saturate(1.8); }
-      100% { background: #260006; filter: contrast(1.8) saturate(2.4); }
+      0% { background: #030001; filter: contrast(1.35) saturate(1.75); }
+      100% { background: #220005; filter: contrast(1.85) saturate(2.35); }
     }
 
     .horror-svg-wrap {
-      width: min(88vw, 440px);
-      height: min(72vh, 520px);
+      width: min(92vw, 460px);
+      height: min(82vh, 580px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -322,104 +322,104 @@
 
     #reactionVideo {
       width: 100%;
-      max-height: 46vh;
-      border-radius: 16px;
-      background: #020617;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      transform: scaleX(-1);
-    }
-  </style>
-</head>
-<body>
-  <div id="viewportRoot">
-    <!-- Full-viewport Buzz-Wire Canvas -->
-    <canvas id="wireCanvas"></canvas>
-
-    <!-- Floating HUD Pill -->
-    <div id="hudPill">
-      <span id="hudDifficultyBadge">序盤</span>
-      <span id="hudPercent">0%</span>
-      <div id="hudProgressBarWrap">
-        <div id="hudProgressBar"></div>
-      </div>
-    </div>
-
-    <!-- Mute / Sound Toggle -->
-    <button id="soundBtn" type="button" aria-label="音声切替">🔊</button>
-
-    <!-- Initial Start Overlay -->
-    <div id="startOverlay" class="screen-overlay active">
-      <h1 class="game-title">ビリビリ棒</h1>
-      <p class="game-subtitle">指やマウスで球をドラッグしてゴールを目指そう</p>
-      <button id="startBtn" type="button" class="primary-action-btn">スタート</button>
-    </div>
-
-    <!-- Game Over Overlay -->
-    <div id="gameOverOverlay" class="screen-overlay">
-      <h2 style="margin: 0; font-size: clamp(1.9rem, 6.5vw, 2.7rem); font-weight: 900; color: #f87171; text-shadow: 0 0 24px rgba(239, 68, 68, 0.65);">
-        ゲームオーバー
-      </h2>
-      <p id="gameOverReason" class="game-subtitle">ビリビリ棒に接触しました</p>
-      <button id="retryBtn" type="button" class="danger-action-btn">再度やり直し</button>
-    </div>
-
-    <!-- Pre-Goal Horror Jumpscare Overlay (~91%) -->
+    <!-- Pre-Goal Horror Jumpscare Overlay (~80%) -->
     <div id="jumpscareOverlay" aria-hidden="true">
       <div class="horror-glitch-bar"></div>
       <div class="horror-svg-wrap">
-        <svg viewBox="0 0 360 440" width="100%" height="100%" role="img" aria-label="ホラー演出">
+        <svg viewBox="0 0 380 480" width="100%" height="100%" role="img" aria-label="ホラー演出">
           <defs>
-            <radialGradient id="faceGrad" cx="50%" cy="42%" r="55%">
-              <stop offset="0%" stop-color="#f8fafc" />
-              <stop offset="65%" stop-color="#cbd5e1" />
-              <stop offset="100%" stop-color="#334155" />
+            <radialGradient id="peekingFaceGrad" cx="56%" cy="38%" r="58%">
+              <stop offset="0%" stop-color="#f5f2ed" />
+              <stop offset="58%" stop-color="#c9bfb6" />
+              <stop offset="100%" stop-color="#3b2f2f" />
             </radialGradient>
-            <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+            <radialGradient id="milkyEyeGrad" cx="50%" cy="45%" r="55%">
               <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="35%" stop-color="#ef4444" />
-              <stop offset="100%" stop-color="#450a0a" />
+              <stop offset="68%" stop-color="#e2e8f0" />
+              <stop offset="100%" stop-color="#64748b" />
             </radialGradient>
+            <linearGradient id="wallEdgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4e4741" />
+              <stop offset="78%" stop-color="#7c736a" />
+              <stop offset="100%" stop-color="#292420" />
+            </linearGradient>
           </defs>
 
-          <!-- Shadowy hair / silhouette -->
+          <!-- Pitch black background wall -->
+          <rect x="0" y="0" width="380" height="480" fill="#040406" />
+
+          <!-- Dark messy hair falling from behind the doorframe -->
           <path
-            d="M52,165 C42,60 110,16 180,16 C250,16 318,60 308,165 C332,245 322,360 296,426 L64,426 C38,360 28,245 52,165 Z"
-            fill="#09090d"
+            d="M112,34 C156,12 248,14 294,58 C334,98 346,192 332,330 L278,360 L150,120 Z"
+            fill="#070709"
           />
 
-          <!-- Pale distorted face -->
-          <ellipse cx="180" cy="215" rx="92" ry="126" fill="url(#faceGrad)" />
-
-          <!-- Dark hollow eye sockets -->
-          <ellipse cx="140" cy="184" rx="28" ry="22" fill="#090306" />
-          <ellipse cx="220" cy="184" rx="28" ry="22" fill="#090306" />
-
-          <!-- Piercing stare pupils -->
-          <circle cx="140" cy="184" r="11" fill="url(#eyeGlow)" />
-          <circle cx="220" cy="184" r="11" fill="url(#eyeGlow)" />
-          <circle cx="140" cy="184" r="3.5" fill="#09090d" />
-          <circle cx="220" cy="184" r="3.5" fill="#09090d" />
-
-          <!-- Creepy thin nose -->
-          <path d="M180,194 L173,234 L185,237" fill="none" stroke="#475569" stroke-width="3" stroke-linecap="round" />
-
-          <!-- Screaming gaping mouth -->
-          <ellipse cx="180" cy="286" rx="34" ry="44" fill="#180205" stroke="#7f1d1d" stroke-width="4" />
-          <!-- Jagged teeth -->
+          <!-- Peeking face emerging from the left doorframe -->
           <path
-            d="M154,254 L161,267 L168,252 L175,268 L182,252 L189,268 L196,253 L204,267
-               M156,317 L163,302 L170,318 L178,301 L186,318 L194,302 L202,316"
-            fill="#f1f5f9"
+            d="M96,150 C112,86 174,56 232,68 C286,80 314,132 308,205 C302,278 272,348 220,384 C168,420 112,396 92,346 L86,230 Z"
+            fill="url(#peekingFaceGrad)"
           />
 
-          <!-- Blood / dark streaks -->
+          <!-- Thin arched eyebrows -->
+          <path d="M138,144 Q165,126 192,146" fill="none" stroke="#181212" stroke-width="4.2" stroke-linecap="round" />
+          <path d="M222,146 Q252,124 282,145" fill="none" stroke="#181212" stroke-width="4.2" stroke-linecap="round" />
+
+          <!-- Hollow dark sockets and eerie milky white eyes -->
+          <ellipse cx="164" cy="176" rx="29" ry="25" fill="#12090a" />
+          <ellipse cx="250" cy="176" rx="30" ry="26" fill="#12090a" />
+          <ellipse cx="164" cy="176" rx="22" ry="18" fill="url(#milkyEyeGrad)" />
+          <ellipse cx="250" cy="176" rx="23" ry="19" fill="url(#milkyEyeGrad)" />
+          <circle cx="166" cy="175" r="7.5" fill="#cbd5e1" opacity="0.75" />
+          <circle cx="252" cy="175" r="8" fill="#cbd5e1" opacity="0.75" />
+          <circle cx="158" cy="170" r="3" fill="#ffffff" opacity="0.85" />
+          <circle cx="244" cy="170" r="3" fill="#ffffff" opacity="0.85" />
+
+          <!-- Nose bridge & nostrils -->
           <path
-            d="M124,202 C121,226 125,244 120,266 M236,202 C239,226 235,244 240,266"
+            d="M208,162 L202,226 C195,232 189,232 186,227 M212,226 C217,232 223,231 226,226"
             fill="none"
-            stroke="#991b1b"
-            stroke-width="4.5"
+            stroke="#4a3838"
+            stroke-width="3.2"
             stroke-linecap="round"
           />
+
+          <!-- Wide sinister grinning mouth with bloody gums and teeth -->
+          <path
+            d="M114,258 C148,250 184,268 214,264 C244,260 274,238 294,244 C284,296 254,344 206,356 C158,368 124,330 114,258 Z"
+            fill="#290406"
+            stroke="#5c0b10"
+            stroke-width="3"
+          />
+          <!-- Upper bloody gum & teeth -->
+          <path d="M118,260 C152,254 184,270 214,266 C244,262 272,243 290,248 L286,268 C252,276 218,284 184,282 C152,280 132,274 118,268 Z" fill="#7f1d1d" />
+          <path
+            d="M126,263 L132,283 L140,264 L147,286 L156,266 L164,288 L173,268 L182,290 L191,269 L200,290 L209,268 L218,288 L227,266 L236,285 L245,262 L254,281 L263,258 L271,275 L280,252"
+            fill="#e7dec8"
+            stroke="#78350f"
+            stroke-width="1.2"
+          />
+          <!-- Lower bloody gum & teeth -->
+          <path d="M126,318 C154,344 196,352 236,332 C258,320 274,298 282,280 L274,308 C246,338 198,354 156,338 C140,332 132,325 126,318 Z" fill="#6b1116" />
+          <path
+            d="M134,316 L142,296 L150,322 L159,298 L168,326 L177,300 L186,328 L195,301 L204,327 L213,299 L222,323 L231,295 L240,317 L249,289 L258,308 L266,282"
+            fill="#dfd5be"
+            stroke="#78350f"
+            stroke-width="1.2"
+          />
+
+          <!-- Dark & bloody streaks -->
+          <path
+            d="M136,202 C133,222 137,238 133,256 M276,198 C280,220 275,235 280,248 M168,348 C165,368 169,384 165,402 M194,354 C192,374 196,390 193,408"
+            fill="none"
+            stroke="#881337"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+
+          <!-- Vertical door/wall edge on left side where face peeks out -->
+          <rect x="0" y="0" width="92" height="480" fill="url(#wallEdgeGrad)" />
+          <line x1="92" y1="0" x2="92" y2="480" stroke="#181512" stroke-width="5" />
+          <path d="M24,18 L24,462 M58,36 L58,444" stroke="#2c2622" stroke-width="2" opacity="0.55" />
         </svg>
       </div>
     </div>
@@ -595,25 +595,15 @@
         status: 'idle', // 'idle' | 'requesting' | 'recording' | 'denied'
         recordingStartedAt: 0,
         minClipDurationMs: 450,
+        autoStopTimerId: null,
+        autoDownloadOnStop: false,
 
-        pickMimeType() {
-          if (typeof MediaRecorder === 'undefined') return '';
-          const candidates = [
-            'video/webm;codecs=vp9',
-            'video/webm;codecs=vp8',
-            'video/webm',
-            'video/mp4'
-          ];
-          for (const mime of candidates) {
-            try {
-              if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
-                return mime;
-              }
-            } catch (_) {}
+        clearAutoStopTimer() {
+          if (this.autoStopTimerId) {
+            clearTimeout(this.autoStopTimerId);
+            this.autoStopTimerId = null;
           }
-          return '';
         },
-
         revokeBlobUrl() {
           if (this.blobUrl) {
             try {
@@ -708,6 +698,8 @@
             return;
           }
 
+          this.clearAutoStopTimer();
+          this.autoDownloadOnStop = false;
           this.revokeBlobUrl();
           this.chunks = [];
           this.recordingStartedAt = 0;
@@ -721,6 +713,7 @@
               }
             };
             rec.onstop = () => {
+              this.clearAutoStopTimer();
               const elapsed = this.recordingStartedAt > 0 ? performance.now() - this.recordingStartedAt : 0;
               const hasBrief = this.chunks.length > 0 && elapsed >= this.minClipDurationMs;
               const type = rec.mimeType || mimeType || 'video/webm';
@@ -734,6 +727,12 @@
                   downloadLink.href = this.blobUrl;
                   downloadLink.download = fileName;
                 }
+                if (this.autoDownloadOnStop) {
+                  this.autoDownloadOnStop = false;
+                  this.triggerAutoDownload(fileName);
+                }
+              } else {
+                this.autoDownloadOnStop = false;
               }
               this.status = this.stream && this.stream.active ? 'idle' : 'denied';
               const cb = this.stopCallback;
@@ -751,7 +750,23 @@
           }
         },
 
+        scheduleStopAfter(delayMs = 5000, autoSave = true) {
+          this.clearAutoStopTimer();
+          if (autoSave) {
+            this.autoDownloadOnStop = true;
+          }
+          this.autoStopTimerId = setTimeout(() => {
+            this.autoStopTimerId = null;
+            this.stopRecording(({ hasBrief, fileName }) => {
+              if (autoSave && hasBrief && this.blobUrl) {
+                this.triggerAutoDownload(fileName || 'reaction.webm');
+              }
+            });
+          }, delayMs);
+        },
+
         stopRecording(onStopped) {
+          this.clearAutoStopTimer();
           this.stopCallback = onStopped || null;
           if (this.recorder && this.recorder.state === 'recording') {
             try {
@@ -762,8 +777,13 @@
               return;
             } catch (_) {}
           }
+          const shouldDownload = this.autoDownloadOnStop;
+          this.autoDownloadOnStop = false;
           const hasBrief = this.hasBriefClip();
           this.status = this.stream && this.stream.active ? 'idle' : 'denied';
+          if (shouldDownload && hasBrief && this.blobUrl) {
+            this.triggerAutoDownload('reaction.webm');
+          }
           const cb = this.stopCallback;
           this.stopCallback = null;
           if (typeof cb === 'function') {
@@ -909,12 +929,14 @@
           } else if (t < 0.70) {
             const m = (t - 0.35) / 0.35;
             sampled[i].radius = baseRadius * (1.93 - 0.25 * m);
-          } else if (t < 0.90) {
-            const h = (t - 0.70) / 0.20;
-            sampled[i].radius = baseRadius * (1.68 - 0.20 * h);
+          } else if (t < 0.80) {
+            // Pre-80% stretch (70% - 80%)
+            const h = (t - 0.70) / 0.10;
+            sampled[i].radius = baseRadius * (1.68 - 0.12 * h);
           } else {
-            const f = (t - 0.90) / 0.10;
-            sampled[i].radius = baseRadius * (1.48 - 0.10 * f);
+            // From 80% progress to GOAL: noticeably narrower corridor path
+            const f = (t - 0.80) / 0.20;
+            sampled[i].radius = baseRadius * (1.24 - 0.14 * f);
           }
         }
 
@@ -1103,11 +1125,14 @@
           jumpscareOverlay.classList.add('active');
         }
 
+        // Automatically stop front-camera reaction recording 5 seconds after horror screen appears
+        recorderCtrl.scheduleStopAfter(5000, true);
+
         if (state.jumpscareTimerId) {
           clearTimeout(state.jumpscareTimerId);
         }
 
-        // Brief ~1.4s scare right before the goal zone
+        // Brief ~1.4s scare right before the tighter 80%-100% stretch
         state.jumpscareTimerId = setTimeout(() => {
           if (jumpscareOverlay) {
             jumpscareOverlay.classList.remove('active');
@@ -1198,8 +1223,8 @@
         const maxCam = Math.max(0, state.worldHeight - state.viewH);
         state.targetCameraY = Math.max(0, Math.min(maxCam, desiredCam));
 
-        // Pre-goal horror jumpscare around ~91% progress
-        if (!state.jumpscareTriggered && nextT >= 0.91) {
+        // Pre-goal horror jumpscare around ~80% progress
+        if (!state.jumpscareTriggered && nextT >= 0.80) {
           triggerPreGoalJumpscare();
           return false;
         }
