@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ピンボール・レール抽選ゲーム</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: #0e111b;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ヘッダー */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: rgba(20, 24, 38, 0.96);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 10;
+  }
+  .title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #ffd700;
+    letter-spacing: 0.5px;
+  }
+  .small-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .small-btn:active { transform: scale(0.97); }
+  .danger-btn {
+    background: rgba(255, 59, 92, 0.2);
+    border: 1px solid rgba(255, 59, 92, 0.5);
+    color: #ff8ca0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* メインステージ */
+  .stage-wrap {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    overflow: hidden;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* ゴール結果オーバーレイカード */
+  .goal-banner {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    background: rgba(15, 19, 32, 0.94);
+    border: 2px solid #ffd700;
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    transform: translateY(-145%);
+    opacity: 0;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .goal-banner.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  .goal-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .goal-icon {
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+  .goal-meta {
+    flex: 1;
+  }
+  .goal-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    background: #ffd700;
+    color: #111;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 3px;
+  }
+  .goal-name {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #fff;
+  }
+  .goal-desc {
+    margin-top: 6px;
+    font-size: 0.85rem;
+    color: #d7dcf0;
+    line-height: 1.4;
+  }
+
+  /* 下部操作バー */
+  .footer {
+    padding: 10px 14px 14px;
+    background: rgba(20, 24, 38, 0.96);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    max-width: 520px;
+    width: 100%;
+    margin: 0 auto;
+    z-index: 10;
+  }
+  .launch-btn {
+    width: 100%;
+    padding: 15px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ff9f1c, #ff6b00);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #a84300;
+  }
+  .launch-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #a84300;
+  }
+  .launch-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* 設定モーダル */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .modal {
+    width: 100%;
+    max-width: 520px;
+    max-height: 88dvh;
+    background: #171b2b;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    font-weight: 800;
+  }
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .field-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #b8c0dc;
+    margin-bottom: 6px;
+    display: block;
+  }
+  .row-flex {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  select, input[type="text"] {
+    background: #0e111c;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.9rem;
+  }
+  .slot-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .slot-row {
+    display: grid;
+    grid-template-columns: 52px 1fr 74px;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .slot-row .desc-input {
+    grid-column: 1 / -1;
+    font-size: 0.82rem;
+    padding: 6px 8px;
+  }
+  .modal-footer {
+    padding: 12px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    gap: 10px;
+  }
+  .save-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #ffd700;
+    color: #111;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="title">🏀 ピンボール・ポケット抽選</div>
+    <button class="small-btn" id="openSettingsBtn">⚙️ 枠・プリセット設定</button>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="goal-banner" id="goalBanner">
+      <div class="goal-top">
+        <div class="goal-icon" id="goalIcon">⭐</div>
+        <div class="goal-meta">
+          <div class="goal-badge" id="goalBadge">GOAL! ポケット #1</div>
+          <div class="goal-name" id="goalName">スーパースター</div>
+        </div>
+      </div>
+      <div class="goal-desc" id="goalDesc">最高潮のラッキー！</div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <div class="footer">
+    <button class="launch-btn" id="launchBtn">🏀 ピンボール発射！</button>
+  </div>
+
+  <!-- 設定モーダル -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>枠数・レール内容・プリセット</span>
+        <button class="small-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="field-label" for="slotCountSelect">ポケット枠数（3〜10枠）</label>
+          <select id="slotCountSelect">
+            <option value="3">3枠</option>
+            <option value="4">4枠</option>
+            <option value="5">5枠</option>
+            <option value="6" selected>6枠</option>
+            <option value="7">7枠</option>
+            <option value="8">8枠</option>
+            <option value="9">9枠</option>
+            <option value="10">10枠</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="presetSelect">プリセット選択・保存</label>
+          <div class="row-flex" style="margin-bottom:8px;">
+            <select id="presetSelect" style="flex:1;"></select>
+            <button class="small-btn" id="applyPresetBtn">読込</button>
+            <button class="danger-btn" id="deletePresetBtn">削除</button>
+          </div>
+          <div class="row-flex">
+            <input type="text" id="presetNameInput" placeholder="プリセット名を入力（例：ランチ決め）" style="flex:1;">
+            <button class="small-btn" id="savePresetBtn">💾 保存</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label">各ポケットの内容（アイコン・名称・値・説明）</label>
+          <div class="slot-editor" id="slotEditor"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="save-btn" id="saveSettingsBtn">この内容で確定</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'pinball_rail_custom_presets_v1';
+
+  const DEFAULT_PRESETS = {
+    'preset:life': {
+      label: 'ライフイベント（動画風）',
+      slots: [
+        { icon: '⚰️', name: 'ハズレ / 棺桶', val: '-10pt', desc: 'ちょっと波乱の予感…慎重にいこう！' },
+        { icon: '🏠', name: 'マイホーム', val: '+25pt', desc: '安心できる拠点ゲット！居心地抜群。' },
+        { icon: '💍', name: '運命の指輪', val: '+40pt', desc: '特別なイベント発生！大きな転機に。' },
+        { icon: '🧑', name: '新しい出会い', val: '+15pt', desc: '素敵な人とのつながりが生まれる予感。' },
+        { icon: '💰', name: '大金ゲット', val: '+50pt', desc: '金運急上昇！思わぬ臨時収入かも。' },
+        { icon: '⭐', name: 'スーパースター', val: '+70pt', desc: '絶好調のハイライト！注目度MAX。' },
+        { icon: '🍀', name: '四つ葉のクローバー', val: '+30pt', desc: '小さな幸運が重なっていい流れに。' },
+        { icon: '🔥', name: '情熱モード', val: '+35pt', desc: 'やる気全開！勢いに乗れるタイミング。' },
+        { icon: '💤', name: 'ひと休み', val: '+5pt', desc: 'マイペースにエネルギーチャージ。' },
+        { icon: '🎁', name: 'シークレット', val: '???', desc: '何が起こるかお楽しみの特別枠！' }
+      ]
+    },
+    'preset:fortune': {
+      label: '今日の運勢・ボーナス',
+      slots: [
+        { icon: '👑', name: '大吉', val: 'MAX', desc: '文句なしの最高運気！挑戦日和。' },
+        { icon: '😄', name: '中吉', val: '+30', desc: '順調に物事が進みやすい一日。' },
+        { icon: '🙂', name: '小吉', val: '+15', desc: 'ささやかなラッキーを拾える運気。' },
+        { icon: '⚡', name: '注意報', val: '-10', desc: '確認や段取りを丁寧にすると安心。' },
+        { icon: '💎', name: 'レア獲得', val: '+50', desc: '珍しいチャンスが巡ってくるかも。' },
+        { icon: '🌈', name: '逆転チャンス', val: 'x2', desc: '流れを一気に変えるきっかけに！' },
+        { icon: '☕', name: 'ブレイク', val: '0', desc: '一度深呼吸してリセットしよう。' },
+        { icon: '🚀', name: '急上昇', val: '+40', desc: 'スピード感を持って進める時。' },
+        { icon: '🎯', name: '的中', val: '+25', desc: '勘や狙いがピタッとハマりそう。' },
+        { icon: '🌙', name: '静観', val: '+10', desc: '焦らず状況を見極めるのが吉。' }
+      ]
+    },
+    'preset:party': {
+      label: 'お題・アクション',
+      slots: [
+        { icon: '🎤', name: '一言スピーチ', val: 'お題', desc: '今一番ハマっていることを15秒で語ろう！' },
+        { icon: '🥤', name: 'ドリンクタイム', val: '休憩', desc: '好きな飲み物を一口どうぞ！' },
+        { icon: '🎲', name: 'もう一回！', val: '再挑戦', desc: 'もう一度発射して結果をつかもう！' },
+        { icon: '👏', name: '拍手喝采', val: '称賛', desc: 'みんなから盛大な拍手をもらおう！' },
+        { icon: '📸', name: 'ベストショット', val: '記念', desc: '今のリアクションをパシャリ！' },
+        { icon: '🤝', name: 'ハイタッチ', val: '協力', desc: '隣の人にハイタッチして運を分け合おう！' },
+        { icon: '🎵', name: '鼻歌ソング', val: 'リズム', desc: '好きな曲のサビを鼻歌で披露！' },
+        { icon: '🏆', name: 'チャンピオン', val: '1位', desc: '堂々のナンバーワン獲得！' },
+        { icon: '❓', name: '質問タイム', val: 'トーク', desc: '最近あった一番驚いた出来事は？' },
+        { icon: '✨', name: 'フリーパス', val: '免除', desc: '今回はノーリスクで通過！' }
+      ]
+    }
+  };
+
+  function loadCustomPresets() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveCustomPresets(obj) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    } catch (_) {}
+  }
+
+  let customPresets = loadCustomPresets();
+  let slots = DEFAULT_PRESETS['preset:life'].slots.slice(0, 6).map(s => ({ ...s }));
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const launchBtn = document.getElementById('launchBtn');
+  const goalBanner = document.getElementById('goalBanner');
+  const goalIcon = document.getElementById('goalIcon');
+  const goalBadge = document.getElementById('goalBadge');
+  const goalName = document.getElementById('goalName');
+  const goalDesc = document.getElementById('goalDesc');
+
+  const settingsModal = document.getElementById('settingsModal');
+  const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const slotCountSelect = document.getElementById('slotCountSelect');
+  const presetSelect = document.getElementById('presetSelect');
+  const presetNameInput = document.getElementById('presetNameInput');
+  const applyPresetBtn = document.getElementById('applyPresetBtn');
+  const deletePresetBtn = document.getElementById('deletePresetBtn');
+  const savePresetBtn = document.getElementById('savePresetBtn');
+  const slotEditor = document.getElementById('slotEditor');
+  const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+  let width = 360;
+  let height = 560;
+  let dpr = 1;
+
+  // 'IDLE' | 'SHOOTING' | 'FALLING' | 'GOALED'
+  let phase = 'IDLE';
+  let ball = {
+    x: 300,
+    y: 420,
+    vx: 0,
+    vy: 0,
+    radius: 22,
+    angle: 0,
+    vAngle: 0
+  };
+
+  // 4つの反射バンパー＆レール上部の反射ピン
+  let bumpers = [];
+  let railPins = [];
+  let flashTimers = new Map();
+
+  let audioCtx = null;
+  function playTone(freq, dur = 0.05, type = 'sine', vol = 0.07) {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  function getLayout() {
+    const padX = 14;
+    const chuteWidth = Math.max(36, Math.min(50, width * 0.11));
+    const playLeft = padX;
+    const playRight = width - padX - chuteWidth;
+    const topWall = 62;
+    const pocketDepth = Math.max(54, Math.min(72, height * 0.11));
+    const railTopY = height - pocketDepth - 18;
+    const railBottomY = railTopY + pocketDepth;
+
+    const laneLeft = playLeft + 4;
+    const laneRight = playRight - 4;
+    const slotWidth = (laneRight - laneLeft) / slots.length;
+
+    // 枠数に応じた🏀サイズ（枠幅に合わせて大きめ＆枠内に入るサイズ）
+    const ballRadius = Math.max(13, Math.min(34, slotWidth * 0.44));
+
+    return {
+      padX,
+      chuteWidth,
+      playLeft,
+      playRight,
+      topWall,
+      pocketDepth,
+      railTopY,
+      railBottomY,
+      laneLeft,
+      laneRight,
+      slotWidth,
+      ballRadius
+    };
+  }
+
+  function buildBumpersAndPins() {
+    const { playLeft, playRight, railTopY, topWall, laneLeft, slotWidth } = getLayout();
+    const fieldW = playRight - playLeft;
+    const fieldH = Math.max(160, railTopY - topWall);
+    const bRadius = Math.max(15, Math.min(22, fieldW * 0.052));
+
+    // フィールド内4エリアに反射する点（バンパー）を配置
+    const centers = [
+      { cx: playLeft + fieldW * 0.28, cy: topWall + fieldH * 0.28 },
+      { cx: playLeft + fieldW * 0.70, cy: topWall + fieldH * 0.28 },
+      { cx: playLeft + fieldW * 0.34, cy: topWall + fieldH * 0.62 },
+      { cx: playLeft + fieldW * 0.68, cy: topWall + fieldH * 0.62 }
+    ];
+
+    bumpers = centers.map((c, idx) => ({
+      id: 'b_' + idx,
+      x: c.cx + (Math.random() - 0.5) * 18,
+      y: c.cy + (Math.random() - 0.5) * 16,
+      r: bRadius
+    }));
+
+    // レール上部の全仕切り点（i = 0 〜 slots.length）に反射ピンを配置
+    const pinR = Math.max(4.5, Math.min(7.5, slotWidth * 0.12));
+    railPins = [];
+    for (let i = 0; i <= slots.length; i++) {
+      railPins.push({
+        id: 'p_' + i,
+        x: laneLeft + i * slotWidth,
+        y: railTopY,
+        r: pinR
+      });
+    }
+  }
+
+  function placeBallInShooter() {
+    const { playRight, chuteWidth, railBottomY, ballRadius } = getLayout();
+    ball.radius = ballRadius;
+    ball.x = playRight + chuteWidth * 0.5;
+    ball.y = railBottomY - ball.radius - 6;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.angle = 0;
+    ball.vAngle = 0;
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    width = Math.max(260, rect.width || 360);
+    height = Math.max(360, rect.height || 560);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const layout = getLayout();
+    ball.radius = layout.ballRadius;
+    buildBumpersAndPins();
+
+    if (phase === 'IDLE') {
+      placeBallInShooter();
+    }
+  }
+
+  window.addEventListener('resize', resize);
+
+  function launchPinball() {
+    if (phase === 'SHOOTING' || phase === 'FALLING') return;
+    goalBanner.classList.remove('show');
+    buildBumpersAndPins();
+    placeBallInShooter();
+
+    // ゆっくりめの打ち上げ初速
+    ball.vx = 0;
+    ball.vy = -(10.2 + Math.random() * 2.2);
+    ball.vAngle = -0.05;
+    phase = 'SHOOTING';
+    launchBtn.disabled = true;
+    launchBtn.textContent = 'ポケットに入るまで待機中…';
+    playTone(500, 0.1, 'triangle', 0.08);
+  }
+
+  function getSlotIndexAtX(x) {
+    const { laneLeft, laneRight, slotWidth } = getLayout();
+    const clamped = Math.max(laneLeft + 1, Math.min(laneRight - 1, x));
+    return Math.min(slots.length - 1, Math.max(0, Math.floor((clamped - laneLeft) / slotWidth)));
+  }
+
+  function triggerGoal(idx) {
+    if (phase === 'GOALED') return;
+    phase = 'GOALED';
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.vAngle = 0;
+
+    const { laneLeft, slotWidth, railBottomY } = getLayout();
+    const centerX = laneLeft + slotWidth * (idx + 0.5);
+    ball.x = centerX;
+    ball.y = railBottomY - ball.radius - 2;
+
+    const hit = slots[idx];
+    goalIcon.textContent = hit.icon;
+    goalBadge.textContent = `GOAL! ポケット #${idx + 1}（${hit.val}）`;
+    goalName.textContent = hit.name;
+    goalDesc.textContent = hit.desc;
+    goalBanner.classList.add('show');
+
+    launchBtn.disabled = false;
+    launchBtn.textContent = '🏀 もう一度発射！';
+    playTone(760, 0.2, 'sine', 0.1);
+  }
+
+  function hitFlash(id) {
+    flashTimers.set(id, 10);
+  }
+
+  function updatePhysics() {
+    for (const [k, v] of flashTimers.entries()) {
+      if (v <= 1) flashTimers.delete(k);
+      else flashTimers.set(k, v - 1);
+    }
+
+    const {
+      playLeft,
+      playRight,
+      chuteWidth,
+      topWall,
+      railTopY,
+      railBottomY,
+      laneLeft,
+      laneRight,
+      slotWidth
+    } = getLayout();
+    const rightOuterWall = playRight + chuteWidth;
+
+    // ゆっくりめの重力＆最大速度
+    const gravity = 0.165;
+    const maxSpeed = 7.4;
+
+    if (phase === 'SHOOTING') {
+      ball.vy += gravity;
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      ball.angle += ball.vAngle;
+
+      if (ball.x + ball.radius > rightOuterWall) {
+        ball.x = rightOuterWall - ball.radius;
+        ball.vx *= -0.75;
+      }
+
+      if (ball.y <= topWall + ball.radius + 4) {
+        ball.y = topWall + ball.radius + 4;
+        ball.vx = -(2.4 + Math.random() * 1.4);
+        ball.vy = Math.max(0.8, ball.vy * 0.25);
+        ball.vAngle = -0.04;
+        phase = 'FALLING';
+      }
+    } else if (phase === 'FALLING') {
+      ball.vy += gravity;
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      ball.angle += ball.vx * 0.015;
+
+      // 速度上限（ゆっくり見やすいスピード感）
+      const spd = Math.hypot(ball.vx, ball.vy);
+      if (spd > maxSpeed) {
+        ball.vx = (ball.vx / spd) * maxSpeed;
+        ball.vy = (ball.vy / spd) * maxSpeed;
+      }
+
+      // 天井・左右壁の反射
+      if (ball.y - ball.radius < topWall) {
+        ball.y = topWall + ball.radius;
+        ball.vy = Math.abs(ball.vy) * 0.78;
+      }
+      if (ball.x - ball.radius < playLeft) {
+        ball.x = playLeft + ball.radius;
+        ball.vx = Math.abs(ball.vx) * 0.85 + 0.5;
+        playTone(360, 0.04, 'triangle', 0.05);
+      }
+      if (ball.x + ball.radius > rightOuterWall) {
+        ball.x = rightOuterWall - ball.radius;
+        ball.vx = -Math.abs(ball.vx) * 0.85;
+        playTone(360, 0.04, 'triangle', 0.05);
+      }
+
+      // 4つの反射バンパー衝突
+      for (const b of bumpers) {
+        const dx = ball.x - b.x;
+        const dy = ball.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = ball.radius + b.r;
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          ball.x = b.x + nx * minDist;
+          ball.y = b.y + ny * minDist;
+
+          const dot = ball.vx * nx + ball.vy * ny;
+          let rvx = ball.vx - 2 * dot * nx;
+          let rvy = ball.vy - 2 * dot * ny;
+          const bounceBoost = 1.12;
+          ball.vx = rvx * bounceBoost + (Math.random() - 0.5) * 0.9;
+          ball.vy = rvy * bounceBoost;
+          ball.vAngle = (Math.random() - 0.5) * 0.12;
+          hitFlash(b.id);
+          playTone(680, 0.05, 'sine', 0.07);
+        }
+      }
+
+      // レール上部の全反射ピン衝突
+      for (const p of railPins) {
+        const dx = ball.x - p.x;
+        const dy = ball.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = ball.radius + p.r;
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          ball.x = p.x + nx * minDist;
+          ball.y = p.y + ny * minDist;
+
+          const dot = ball.vx * nx + ball.vy * ny;
+          ball.vx = (ball.vx - 2 * dot * nx) * 0.95 + (Math.abs(nx) < 0.25 ? (Math.random() < 0.5 ? -1.4 : 1.4) : 0);
+          ball.vy = (ball.vy - 2 * dot * ny) * 0.95;
+          hitFlash(p.id);
+          playTone(820, 0.04, 'triangle', 0.06);
+        }
+      }
+
+      // 下部レール（ポケット穴）判定
+      // ボール中心がレール上部に差し掛かり、枠内に収まったら穴に入ってゴール
+      if (ball.y + ball.radius * 0.45 >= railTopY && ball.x >= laneLeft && ball.x <= laneRight) {
+        const idx = getSlotIndexAtX(ball.x);
+        const slotLeft = laneLeft + idx * slotWidth;
+        const slotRight = slotLeft + slotWidth;
+        const margin = Math.max(2, ball.radius * 0.25);
+
+        // 枠の仕切り壁に当たった場合は弾く
+        if (ball.x - ball.radius + margin < slotLeft) {
+          ball.x = slotLeft + ball.radius - margin;
+          ball.vx = Math.abs(ball.vx) * 0.75 + 0.6;
+          ball.vy = Math.min(ball.vy, -1.8);
+        } else if (ball.x + ball.radius - margin > slotRight) {
+          ball.x = slotRight - ball.radius + margin;
+          ball.vx = -Math.abs(ball.vx) * 0.75 - 0.6;
+          ball.vy = Math.min(ball.vy, -1.8);
+        } else if (ball.y + ball.radius >= railBottomY - 2) {
+          triggerGoal(idx);
+        }
+      } else if (ball.y + ball.radius >= railBottomY - 2) {
+        // レール外右端側へ落ちた場合は左へ戻す
+        ball.y = railBottomY - ball.radius - 2;
+        ball.vy = -2.2;
+        ball.vx = -2.4;
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    const {
+      playLeft,
+      playRight,
+      chuteWidth,
+      topWall,
+      pocketDepth,
+      railTopY,
+      railBottomY,
+      laneLeft,
+      laneRight,
+      slotWidth
+    } = getLayout();
+    const rightOuterWall = playRight + chuteWidth;
+
+    // プレイフィールド枠
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(playLeft, topWall, rightOuterWall - playLeft, railBottomY - topWall, 14);
+    } else {
+      ctx.rect(playLeft, topWall, rightOuterWall - playLeft, railBottomY - topWall);
+    }
+    ctx.stroke();
+
+    // シュートレーン仕切り
+    ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(playRight, topWall + 26);
+    ctx.lineTo(playRight, railBottomY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4つの反射バンパー描画
+    for (const b of bumpers) {
+      const flashed = flashTimers.has(b.id);
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = flashed ? '#ffd700' : 'rgba(255, 107, 139, 0.25)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = flashed ? '#ffffff' : '#ff6b8b';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = flashed ? '#ff6b8b' : '#ffd700';
+      ctx.fill();
+    }
+
+    // 下部レール（ポケット穴）描画
+    const activeIdx = (phase === 'FALLING' || phase === 'GOALED') ? getSlotIndexAtX(ball.x) : -1;
+
+    ctx.fillStyle = 'rgba(10, 14, 26, 0.85)';
+    ctx.fillRect(laneLeft, railTopY, laneRight - laneLeft, pocketDepth);
+
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(laneLeft, railBottomY);
+    ctx.lineTo(laneRight, railBottomY);
+    ctx.stroke();
+
+    slots.forEach((slot, i) => {
+      const x0 = laneLeft + i * slotWidth;
+      const xc = x0 + slotWidth * 0.5;
+
+      // 穴の奥行き表現
+      ctx.fillStyle = (i === activeIdx)
+        ? 'rgba(255, 215, 0, 0.22)'
+        : (i % 2 === 0 ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.06)');
+      ctx.fillRect(x0 + 1, railTopY, Math.max(0, slotWidth - 2), pocketDepth);
+
+      // 仕切り壁
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, railTopY);
+      ctx.lineTo(x0, railBottomY);
+      ctx.stroke();
+
+      // 枠内アイコン＆値
+      const iconSize = Math.max(14, Math.min(26, slotWidth * 0.46));
+      ctx.font = `${iconSize}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(slot.icon, xc, railTopY + pocketDepth * 0.38);
+
+      if (slotWidth >= 32) {
+        ctx.fillStyle = '#e5e9f8';
+        ctx.font = `bold ${Math.max(9, Math.min(11, slotWidth * 0.2))}px sans-serif`;
+        ctx.fillText(slot.val, xc, railTopY + pocketDepth * 0.78);
+      }
+    });
+
+    // 右端仕切り壁
+    ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+    ctx.beginPath();
+    ctx.moveTo(laneRight, railTopY);
+    ctx.lineTo(laneRight, railBottomY);
+    ctx.stroke();
+
+    // レール上部の全反射ピン描画
+    for (const p of railPins) {
+      const flashed = flashTimers.has(p.id);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = flashed ? '#ffffff' : '#ffd700';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = flashed ? '#ff6b8b' : '#11131c';
+      ctx.stroke();
+    }
+
+    // 回転する🏀ボール描画
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate(ball.angle);
+    ctx.font = `${Math.round(ball.radius * 2.05)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🏀', 0, 1);
+    ctx.restore();
+  }
+
+  function loop() {
+    updatePhysics();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // プリセット＆設定モーダル処理
+  function refreshPresetSelect(selectedValue) {
+    presetSelect.innerHTML = '';
+    Object.entries(DEFAULT_PRESETS).forEach(([key, p]) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = `標準: ${p.label}`;
+      presetSelect.appendChild(opt);
+    });
+    Object.entries(customPresets).forEach(([key, p]) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = `保存済: ${p.label}`;
+      presetSelect.appendChild(opt);
+    });
+    if (selectedValue && [...presetSelect.options].some(o => o.value === selectedValue)) {
+      presetSelect.value = selectedValue;
+    }
+    updateDeleteButtonState();
+  }
+
+  function getPresetSlotsByKey(key) {
+    if (customPresets[key]) return customPresets[key].slots;
+    if (DEFAULT_PRESETS[key]) return DEFAULT_PRESETS[key].slots;
+    return DEFAULT_PRESETS['preset:life'].slots;
+  }
+
+  function updateDeleteButtonState() {
+    const isCustom = presetSelect.value.startsWith('custom:');
+    deletePresetBtn.disabled = !isCustom;
+    deletePresetBtn.style.opacity = isCustom ? '1' : '0.4';
+  }
+
+  function collectEditorSlots() {
+    const rows = [...slotEditor.querySelectorAll('.slot-row')];
+    return rows.map((r, i) => ({
+      icon: r.querySelector('.icon-input').value.trim() || '⭐',
+      name: r.querySelector('.name-input').value.trim() || `ポケット ${i + 1}`,
+      val: r.querySelector('.val-input').value.trim() || '',
+      desc: r.querySelector('.desc-input').value.trim() || 'ゴール達成！'
+    }));
+  }
+
+  function renderSlotEditor(tempSlots) {
+    slotEditor.innerHTML = '';
+    tempSlots.forEach((s, idx) => {
+      const row = document.createElement('div');
+      row.className = 'slot-row';
+      row.innerHTML = `
+        <input type="text" class="icon-input" value="${s.icon}" aria-label="枠${idx + 1}アイコン" style="text-align:center;">
+        <input type="text" class="name-input" value="${s.name}" aria-label="枠${idx + 1}名称" placeholder="名称">
+        <input type="text" class="val-input" value="${s.val}" aria-label="枠${idx + 1}値" placeholder="値/pt">
+        <input type="text" class="desc-input" value="${s.desc}" aria-label="枠${idx + 1}説明" placeholder="ゴール時に表示する説明">
+      `;
+      slotEditor.appendChild(row);
+    });
+  }
+
+  function syncEditorCount(newCount) {
+    const currentData = collectEditorSlots();
+    const presetArr = getPresetSlotsByKey(presetSelect.value);
+    const next = [];
+    for (let i = 0; i < newCount; i++) {
+      if (currentData[i]) {
+        next.push(currentData[i]);
+      } else if (presetArr[i]) {
+        next.push({ ...presetArr[i] });
+      } else {
+        next.push({ icon: '✨', name: `ポケット ${i + 1}`, val: '+10', desc: 'ポケットに入りました！' });
+      }
+    }
+    renderSlotEditor(next);
+  }
+
+  openSettingsBtn.addEventListener('click', () => {
+    slotCountSelect.value = String(slots.length);
+    refreshPresetSelect(presetSelect.value || 'preset:life');
+    renderSlotEditor(slots);
+    settingsModal.classList.add('open');
+  });
+
+  closeSettingsBtn.addEventListener('click', () => {
+    settingsModal.classList.remove('open');
+  });
+
+  presetSelect.addEventListener('change', updateDeleteButtonState);
+
+  slotCountSelect.addEventListener('change', () => {
+    syncEditorCount(Number(slotCountSelect.value));
+  });
+
+  applyPresetBtn.addEventListener('click', () => {
+    const count = Number(slotCountSelect.value);
+    const base = getPresetSlotsByKey(presetSelect.value);
+    const next = [];
+    for (let i = 0; i < count; i++) {
+      next.push({ ...(base[i % base.length]) });
+    }
+    renderSlotEditor(next);
+  });
+
+  savePresetBtn.addEventListener('click', () => {
+    const name = (presetNameInput.value || '').trim() || `マイプリセット ${Object.keys(customPresets).length + 1}`;
+    const key = 'custom:' + Date.now();
+    const currentSlots = collectEditorSlots();
+    customPresets[key] = {
+      label: name,
+      slots: currentSlots.map(s => ({ ...s }))
+    };
+    saveCustomPresets(customPresets);
+    presetNameInput.value = '';
+    refreshPresetSelect(key);
+  });
+
+  deletePresetBtn.addEventListener('click', () => {
+    const key = presetSelect.value;
+    if (!key.startsWith('custom:') || !customPresets[key]) return;
+    delete customPresets[key];
+    saveCustomPresets(customPresets);
+    refreshPresetSelect('preset:life');
+  });
+
+  saveSettingsBtn.addEventListener('click', () => {
+    slots = collectEditorSlots();
+    settingsModal.classList.remove('open');
+    goalBanner.classList.remove('show');
+    phase = 'IDLE';
+    launchBtn.disabled = false;
+    launchBtn.textContent = '🏀 ピンボール発射！';
+    resize();
+  });
+
+  launchBtn.addEventListener('click', launchPinball);
+
+  resize();
+  loop();
+</script>
+</body>
+</html>
