@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>早押しクイズ - HAYAOSHI QUIZ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-main: 'M PLUS Rounded 1c', 'Noto Sans JP', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    body {
+      font-family: var(--font-main);
+      background: radial-gradient(circle at 50% 0%, #1e293b 0%, #090d16 100%);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    /* 立体的な赤い早押しボタン */
+    .buzzer-base {
+      background: linear-gradient(145deg, #27303f, #131822);
+      box-shadow: 
+        0 18px 35px rgba(0, 0, 0, 0.75),
+        inset 0 2px 3px rgba(255, 255, 255, 0.12),
+        0 0 0 4px #0f172a;
+      border-radius: 9999px;
+      padding: 14px;
+      position: relative;
+    }
+
+    .buzzer-btn {
+      background: radial-gradient(circle at 35% 28%, #ff6b6b 0%, #ef4444 35%, #dc2626 75%, #991b1b 100%);
+      box-shadow: 
+        0 14px 0 #7f1d1d,
+        0 20px 28px rgba(220, 38, 38, 0.45),
+        inset 0 6px 12px rgba(255, 255, 255, 0.45),
+        inset 0 -6px 12px rgba(127, 29, 29, 0.6);
+      border-radius: 9999px;
+      transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.15s ease;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* ボタン表面のハイライト反射 */
+    .buzzer-btn::after {
+      content: '';
+      position: absolute;
+      top: 6%;
+      left: 14%;
+      width: 72%;
+      height: 36%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.0) 100%);
+      border-radius: 9999px;
+      pointer-events: none;
+    }
+
+    .buzzer-btn:active:not(:disabled),
+    .buzzer-btn.pressed {
+      transform: translateY(12px);
+      box-shadow: 
+        0 2px 0 #7f1d1d,
+        0 6px 14px rgba(220, 38, 38, 0.5),
+        inset 0 3px 8px rgba(255, 255, 255, 0.3);
+    }
+
+    .buzzer-btn:disabled {
+      filter: grayscale(0.65) brightness(0.65);
+      cursor: not-allowed;
+      transform: translateY(8px);
+      box-shadow: 
+        0 6px 0 #450a0a,
+        inset 0 2px 6px rgba(255, 255, 255, 0.15);
+    }
+
+    /* 解答権獲得時の発光エフェクト */
+    @keyframes buzzPulse {
+      0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.8); }
+      70% { box-shadow: 0 0 0 28px rgba(250, 204, 21, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+    }
+
+    .buzz-flash {
+      animation: buzzPulse 0.65s ease-out;
+    }
+
+    /* 音声入力中の波紋アニメーション */
+    @keyframes micPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.15); opacity: 0.75; }
+    }
+
+    .mic-recording {
+      animation: micPulse 1s infinite ease-in-out;
+    }
+
+    @keyframes soundWave {
+      0%, 100% { height: 6px; }
+      50% { height: 22px; }
+    }
+
+    .wave-bar {
+      animation: soundWave 0.7s infinite ease-in-out;
+    }
+
+    /* スクロールバー装飾 */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+
+    /* カーソル点滅 */
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .typing-cursor {
+      display: inline-block;
+      width: 3px;
+      height: 1.1em;
+      background-color: #38bdf8;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      animation: blink 0.7s infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-[100dvh] select-none">
+
+  <!-- ヘッダー（進捗・スコア・設定ボタン） -->
+  <header class="w-full max-w-3xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between gap-2 z-10">
+    <div class="flex items-center gap-2">
+      <span class="bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs sm:text-sm px-2.5 py-1 rounded-lg tracking-wider shadow">
+        早押しQ
+      </span>
+      <span id="progressText" class="text-sm sm:text-base font-extrabold text-slate-200">
+        第 1 / 10 問
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- スコア表示 -->
+      <div class="bg-slate-800/90 border border-slate-700 px-3 py-1 rounded-xl flex items-center gap-1.5 shadow-inner">
+        <span class="text-xs text-slate-400 font-bold">SCORE</span>
+        <span id="scoreText" class="text-base sm:text-lg font-black text-amber-400">0</span>
+      </div>
+
+      <!-- 効果音トグル -->
+      <button id="soundToggleBtn" type="button" title="効果音のオン/オフ"
+        class="p-2 rounded-xl bg-slate-800/90 border border-slate-700 hover:bg-slate-700 text-slate-200 transition">
+        <svg id="soundOnIcon" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+        </svg>
+        <svg id="soundOffIcon" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+        </svg>
+      </button>
+
+      <!-- 設定 / 問題追加モーダルを開くボタン -->
+      <button id="openSettingsBtn" type="button" title="設定・カスタム問題"
+        class="p-2 rounded-xl bg-slate-800/90 border border-slate-700 hover:bg-slate-700 text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ（上下分割レイアウト） -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 pb-4 flex flex-col justify-between gap-3">
+
+    <!-- 【上部エリア】問題文表示モニター -->
+    <section aria-label="問題文表示エリア"
+      class="w-full bg-slate-900/95 border-2 border-slate-700/90 rounded-2xl p-4 sm:p-6 shadow-2xl relative flex flex-col justify-between min-h-[175px] sm:min-h-[210px]">
+      
+      <!-- ステータスバッジ -->
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+          <span id="statusBadge" class="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+            <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+            出題・読み上げ中...
+          </span>
+          <!-- 読み上げ音声インジケーター -->
+          <span id="ttsIndicator" class="hidden items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            <svg class="w-3.5 h-3.5 animate-pulse" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <span>音声読み上げ中</span>
+          </span>
+        </div>
+        <span id="charCountHint" class="text-xs text-slate-400 font-medium">
+          わかったら早押し！
+        </span>
+      </div>
+
+      <!-- 問題文テキスト本体 -->
+      <div class="flex-1 flex items-center">
+        <p id="questionDisplay" class="text-xl sm:text-2xl md:text-[26px] font-extrabold leading-relaxed tracking-wide text-white break-words">
+          <!-- ここに1文字ずつ問題が表示される -->
+        </p>
+      </div>
+
+      <!-- 装飾ライン -->
+      <div class="mt-3 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+        <span>QUESTION MONITOR</span>
+        <span class="hidden sm:inline">キーボードの [Space] でも早押し可能</span>
+      </div>
+      <!-- 2. 解答入力ビュー（早押し成功後に表示・音声入力が基本） -->
+      <div id="answerView" class="hidden w-full bg-slate-900/95 border-2 border-amber-400/80 rounded-2xl p-4 sm:p-6 shadow-[0_0_30px_rgba(251,191,36,0.2)] flex flex-col gap-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="bg-amber-400 text-slate-950 font-black text-xs sm:text-sm px-3 py-1 rounded-lg animate-bounce">
+              解答権獲得！
+            </span>
+            <span class="text-xs sm:text-sm text-slate-300 font-bold">声に出して解答してください</span>
+          </div>
+          <!-- カウントダウンタイマー -->
+          <div class="flex items-center gap-1.5 bg-slate-800 px-3 py-1 rounded-xl border border-slate-700">
+            <span class="text-xs text-slate-400 font-bold">残り</span>
+            <span id="answerTimerText" class="text-lg font-black text-amber-400 tabular-nums">15</span>
+            <span class="text-xs text-slate-400 font-bold">秒</span>
+          </div>
+        </div>
+
+        <!-- タイマーバー -->
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="answerTimerBar" class="h-full bg-gradient-to-r from-amber-400 to-red-500 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+
+        <!-- 音声入力メインパネル -->
+        <div id="voicePrimaryBox" class="bg-slate-950/90 border border-rose-500/40 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center relative overflow-hidden">
+          <div class="flex items-center gap-3">
+            <button id="voiceBtn" type="button" title="音声認識を再開/停止"
+              class="w-14 h-14 rounded-full bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white shadow-[0_0_20px_rgba(244,63,94,0.5)] transition active:scale-95">
+              <svg id="micIcon" class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+              </svg>
+            </button>
+            <!-- 波形アニメーション -->
+            <div id="voiceWaveform" class="flex items-center gap-1 h-7">
+              <span class="w-1 bg-rose-400 rounded-full wave-bar" style="animation-delay: 0.0s;"></span>
+              <span class="w-1 bg-rose-400 rounded-full wave-bar" style="animation-delay: 0.15s;"></span>
+              <span class="w-1 bg-rose-400 rounded-full wave-bar" style="animation-delay: 0.3s;"></span>
+              <span class="w-1 bg-rose-400 rounded-full wave-bar" style="animation-delay: 0.45s;"></span>
+              <span class="w-1 bg-rose-400 rounded-full wave-bar" style="animation-delay: 0.2s;"></span>
+            </div>
+          </div>
+
+          <div id="speechStatus" class="text-xs sm:text-sm font-extrabold text-rose-300">
+            <span id="speechStatusText">マイクに向かって答えを話してください...</span>
+          </div>
+
+          <!-- リアルタイム音声認識テキスト表示 -->
+          <div id="liveTranscriptBox" class="w-full min-h-[42px] bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 flex items-center justify-center">
+            <span id="liveTranscriptText" class="text-base sm:text-lg font-black text-amber-300 tracking-wide">
+              （音声待機中...）
+            </span>
+          </div>
+        </div>
+
+        <!-- キーボード入力切り替えボタン（フォールバック用） -->
+        <div class="flex items-center justify-between">
+          <button id="toggleKeyboardBtn" type="button"
+            class="text-xs font-bold text-slate-400 hover:text-sky-300 underline underline-offset-4 flex items-center gap-1 transition">
+            <span>⌨️ キーボードでテキスト入力する</span>
+          </button>
+          <span class="text-[11px] text-slate-500">話し終わると自動で判定します</span>
+        </div>
+
+        <!-- テキスト入力フォーム（折りたたみ可能・フォールバック用） -->
+        <form id="answerForm" class="hidden flex-col gap-2.5 pt-1 border-t border-slate-800">
+          <div class="relative flex items-center">
+            <input id="answerInput" type="text" autocomplete="off" placeholder="テキストで答えを入力..."
+              class="w-full bg-slate-950 border-2 border-slate-600 focus:border-amber-400 rounded-xl px-4 py-3 text-base sm:text-lg font-bold text-white placeholder-slate-500 focus:outline-none transition pr-12" />
+            <button id="clearInputBtn" type="button" title="入力をクリア"
+              class="hidden absolute right-3 text-slate-400 hover:text-white p-1">
+              ✕
+            </button>
+          </div>
+
+          <button id="submitAnswerBtn" type="submit"
+            class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-[0.98] text-slate-950 font-black py-3 px-4 rounded-xl transition shadow-lg text-base">
+            <span>この内容で解答する！</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- 3. 正誤判定・解説ビュー -->
+      <div id="resultView" class="hidden w-full bg-slate-900/95 border-2 border-slate-700 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-3">
+        <!-- 正解 / 不正解バナー -->
+        <div id="judgeBanner" class="flex items-center justify-between px-4 py-3 rounded-xl font-black text-xl sm:text-2xl">
+          <span id="judgeTitle">⭕ 正解！</span>
+          <span id="judgePointBadge" class="text-sm px-2.5 py-1 rounded-lg bg-black/25">+100 pt</span>
+        </div>
+
+        <!-- あなたの解答 & 正解 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            <span class="text-xs text-slate-400 font-bold block mb-0.5">あなたの解答</span>
+            <span id="userAnswerDisplay" class="text-base sm:text-lg font-extrabold text-slate-200 break-words">---</span>
+          </div>
+          <div class="bg-slate-950/80 border border-emerald-500/40 rounded-xl p-3">
+            <span class="text-xs text-emerald-400 font-bold block mb-0.5">正解</span>
+            <span id="correctAnswerDisplay" class="text-base sm:text-lg font-black text-emerald-300 break-words">---</span>
+          </div>
+        </div>
+
+        <!-- 解説ボックス -->
+        <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-3.5">
+          <span class="text-xs font-extrabold text-sky-400 block mb-1">💡 解説</span>
+          <p id="explanationDisplay" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            <!-- 解説文 -->
+          </p>
+        </div>
+
+        <!-- 次の問題へボタン -->
+        <button id="nextQuestionBtn" type="button"
+          class="w-full mt-1 bg-gradient-to-r from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 active:scale-[0.99] text-white font-black py-3.5 px-6 rounded-xl shadow-lg text-base sm:text-lg transition flex items-center justify-center gap-2">
+          <span id="nextQuestionBtnText">次の問題へ</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 4. 最終結果リザルトビュー -->
+      <div id="finalView" class="hidden w-full bg-slate-900/95 border-2 border-amber-400/60 rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4">
+        <div class="text-center">
+          <span class="inline-block bg-amber-400/20 text-amber-300 border border-amber-400/40 text-xs font-extrabold px-3 py-1 rounded-full mb-2">
+            FINAL RESULT
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-black text-white">クイズ終了！</h2>
+          <div class="mt-3 flex items-baseline justify-center gap-2">
+            <span class="text-sm text-slate-400 font-bold">最終スコア</span>
+            <span id="finalScoreText" class="text-4xl sm:text-5xl font-black text-amber-400">0</span>
+            <span class="text-base text-slate-400 font-bold">pt</span>
+          </div>
+          <p id="finalRankText" class="mt-1.5 text-sm sm:text-base font-extrabold text-sky-300">
+            称号：クイズ見習い
+          </p>
+        </div>
+
+        <!-- 振り返りリスト -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 max-h-52 overflow-y-auto flex flex-col gap-2" id="reviewList">
+          <!-- 各問題の正誤履歴をJSで挿入 -->
+        </div>
+
+        <button id="restartBtn" type="button"
+          class="w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-[0.99] text-slate-950 font-black py-3.5 px-6 rounded-xl shadow-lg text-base sm:text-lg transition">
+          もう一度挑戦する！
+  <!-- スタートオーバーレイ（初回クリックでAudioContext・音声合成・マイク権限を有効化） -->
+  <div id="startOverlay" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border-2 border-slate-700 rounded-3xl p-6 sm:p-8 text-center shadow-2xl flex flex-col items-center gap-5">
+      <div class="w-20 h-20 rounded-full bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center shadow-[0_0_30px_rgba(239,68,68,0.5)] border-4 border-slate-800">
+        <span class="text-white font-black text-2xl tracking-wider">早押し</span>
+      </div>
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">音声早押しクイズ</h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+          問題文が<span class="text-indigo-400 font-bold">音声で読み上げ</span>られます。<br>
+          わかった瞬間に<span class="text-red-400 font-bold">早押しボタン</span>を叩き、<br>
+          そのまま<span class="text-rose-400 font-bold">声に出して解答</span>しよう！
+        </p>
+      </div>
+      <button id="startGameBtn" type="button"
+        class="w-full bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-400 hover:to-rose-500 active:scale-[0.98] text-white font-black text-lg py-4 px-6 rounded-2xl shadow-[0_10px_25px_rgba(225,29,72,0.4)] transition">
+        クイズをスタート！
+      </button>
+    </div>
+  </div>
+
+  <!-- 設定・カスタム問題追加モーダル -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-black text-white">設定 & カスタム問題</h3>
+        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-white p-1 text-xl font-bold">✕</button>
+      </div>
+
+      <!-- 問題読み上げスピード設定 -->
+      <div class="flex flex-col gap-1.5">
+        <label for="speedSelect" class="text-xs font-extrabold text-slate-300">問題文の読み上げ・表示スピード</label>
+        <select id="speedSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-sky-400">
+          <option value="0.85">ゆっくり（0.85倍速）</option>
+          <option value="1.05" selected>ふつう（標準スピード）</option>
+          <option value="1.3">はやい（1.3倍速）</option>
+        </select>
+      </div>
+
+      <!-- 読み上げ音声オン/オフ -->
+      <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5">
+        <span class="text-xs font-extrabold text-slate-300">問題文の音声読み上げ</span>
+        <input id="ttsEnableCheckbox" type="checkbox" checked class="w-4 h-4 accent-sky-400 cursor-pointer" />
+      </div>
+
+      <!-- オリジナル問題追加フォーム -->
+      <div class="border-t border-slate-800 pt-3 flex flex-col gap-2.5">
+        <span class="text-xs font-extrabold text-amber-400">＋ オリジナル問題を追加する</span>
+        <input id="customQuestionInput" type="text" placeholder="問題文（例：日本で一番広い都道府県は？）"
+          class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+        <input id="customAnswerInput" type="text" placeholder="正解（カンマ区切りで複数可 例：北海道,ほっかいどう）"
+          class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+        <input id="customExplanationInput" type="text" placeholder="解説（任意）"
+          class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+        <button id="addCustomQuestionBtn" type="button"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm py-2.5 rounded-xl transition">
+          問題リストに追加して最初から遊ぶ
+        </button>
+        <p id="customMsg" class="text-xs text-emerald-400 font-bold hidden"></p>
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button id="closeSettingsBottomBtn" type="button"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm px-5 py-2 rounded-xl">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知（alert代替） -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 bg-slate-800 border border-slate-600 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    通知メッセージ
+  </div>
+
+  <script>
+    /**
+     * 早押しクイズ データセット（早押し特有の「確定ポイント」を意識した10問）
+     * answers配列には漢字・ひらがな・カタカナ・別表記を登録
+     */
+    const DEFAULT_QUESTIONS = [
+      {
+        q: "日本で一番高い山は富士山ですが、日本で2番目に高い山は何でしょう？",
+        displayAnswer: "北岳（きただけ）",
+        answers: ["北岳", "きただけ", "キタダケ"],
+        explanation: "山梨県南アルプス市にある標高3,193mの山です。ちなみに3位は奥穂高岳と間ノ岳（3,190m）です。"
+      },
+      {
+        q: "童話『桃太郎』で、桃太郎が鬼ヶ島へ連れて行った3匹の動物は、イヌ、サルと何でしょう？",
+        displayAnswer: "キジ（雉）",
+        answers: ["キジ", "きじ", "雉"],
+        explanation: "きびだんごをもらって家来になったのは、イヌ・サル・キジの3匹です。"
+      },
+      {
+        q: "太陽系の惑星の中で、最も太陽に近い位置を公転している惑星は何でしょう？",
+        displayAnswer: "水星（すいせい）",
+        answers: ["水星", "すいせい", "スイセイ"],
+        explanation: "太陽から近い順に「水・金・地・火・木・土・天・海」と並びます。"
+      },
+      {
+        q: "フランスの首都はパリですが、イタリアの首都はどこでしょう？",
+        displayAnswer: "ローマ",
+        answers: ["ローマ", "ろーま", "羅馬"],
+        explanation: "イタリアの首都はローマです。バチカン市国を内包していることでも知られています。"
+      },
+      {
+        q: "元素記号「O」で表される気体は何でしょう？",
+        displayAnswer: "酸素（さんそ）",
+        answers: ["酸素", "さんそ", "サンソ"],
+        explanation: "OはOxygen（酸素）の頭文字です。ちなみに水素はH、炭素はCです。"
+      },
+      {
+        q: "日本の都道府県の中で、面積が最も小さいのはどこでしょう？",
+        displayAnswer: "香川県（かがわけん）",
+        answers: ["香川県", "香川", "かがわけん", "かがわ", "カガワケン", "カガワ"],
+        explanation: "かつては大阪府が最小でしたが、埋め立てによる面積拡大で香川県が最も小さくなりました。"
+      },
+      {
+        q: "『吾輩は猫である』や『坊っちゃん』などの作品で知られる明治時代の文豪は誰でしょう？",
+        displayAnswer: "夏目漱石（なつめそうせき）",
+        answers: ["夏目漱石", "なつめそうせき", "ナツメソウセキ", "夏目金之助"],
+        explanation: "1984年から2004年まで千円札の肖像画にも採用されていた日本を代表する文豪です。"
+      },
+      {
+        q: "1年365日のうち、祝日が1日もない月は6月と何月でしょう？",
+        displayAnswer: "12月（じゅうにがつ）",
+        answers: ["12月", "１２月", "十二月", "じゅうにがつ", "ジュウニガツ", "12"],
+        explanation: "2019年の皇位継承に伴い天皇誕生日が2月に移動したため、6月と12月が祝日のない月になりました。"
+      },
+      {
+        q: "漢字の「魚」へんに「弱い」と書くと、どんな魚の名前になるでしょう？",
+        displayAnswer: "イワシ（鰯）",
+        answers: ["イワシ", "いわし", "鰯"],
+        explanation: "陸に揚げるとすぐに弱ってしまうことから「魚へんに弱」で「鰯」と書きます。"
+      },
+      {
+        q: "オリンピックの五輪マークの色は、青・黄・黒・緑とあと1色は何でしょう？",
+        displayAnswer: "赤（あか）",
+        answers: ["赤", "あか", "アカ", "赤色", "あかいろ", "レッド"],
+        explanation: "青・黄・黒・緑・赤の5色は、世界の国旗のほとんどを描ける色として選ばれました。"
+      }
+    ];
+
+    /**
+     * Web Audio API を使った効果音ジェネレーター（外部音声ファイル不要）
+     */
+    class QuizSoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      // 1文字表示時の軽快な電子音
+      playTick() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.025, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
+      }
+
+      // 早押しボタン押下音（「ピコーン！」）
+      playBuzz() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [987.77, 1318.51]; // B5 -> E6
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.22, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.36);
+        });
+      }
+
+      // 正解音（「ピンポンピンポン！」）
+      playCorrect() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const seq = [
+          { freq: 1046.5, time: 0.0, dur: 0.16 },  // C6
+          { freq: 830.61, time: 0.14, dur: 0.22 }, // G#5
+          { freq: 1046.5, time: 0.34, dur: 0.16 }, // C6
+          { freq: 830.61, time: 0.48, dur: 0.35 }  // G#5
+        ];
+
+        seq.forEach(item => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(item.freq, now + item.time);
+          gain.gain.setValueAtTime(0.24, now + item.time);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + item.time + item.dur);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + item.time);
+          osc.stop(now + item.time + item.dur + 0.02);
+        });
+      }
+
+      // 不正解音（「ブブー！」）
+      playWrong() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        [0, 0.22].forEach((offset, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(145, now + offset);
+          osc.frequency.linearRampToValueAtTime(125, now + offset + (idx === 1 ? 0.32 : 0.16));
+
+          gain.gain.setValueAtTime(0.18, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + (idx === 1 ? 0.34 : 0.18));
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + (idx === 1 ? 0.36 : 0.2));
+        });
+      }
+    }
+
+    /**
+     * 日本語解答の正規化ユーティリティ
+     * カタカナ→ひらがな統一、全角英数→半角、空白・記号除去を行い表記ゆれを吸収
+     */
+    function normalizeJapaneseAnswer(str) {
+      if (!str) return "";
+      return str
+        .trim()
+        .toLowerCase()
+        // 全角英数字を半角へ
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        // カタカナをひらがなへ変換
+        .replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+        // 空白・中黒・句読点・記号を削除
+        .replace(/[\s　・、。！？!?,.\-ー「」『』（）()]/g, "");
+    }
+
+    // アプリケーション状態管理
+    const state = {
+      questions: [...DEFAULT_QUESTIONS],
+      currentIndex: 0,
+      score: 0,
+      charIndex: 0,
+      speechRate: 1.05,
+      charSpeed: 95,
+      ttsEnabled: true,
+      typingTimer: null,
+      answerTimer: null,
+      answerTimeLeft: 15,
+      phase: 'IDLE', // 'IDLE' | 'READING' | 'BUZZED' | 'JUDGED' | 'FINISHED'
+      history: [],
+      isListening: false,
+      recognition: null
+    };
+
+    const sfx = new QuizSoundFX();
+
+    // DOM要素の取得
+    const el = {
+      progressText: document.getElementById('progressText'),
+      scoreText: document.getElementById('scoreText'),
+      statusBadge: document.getElementById('statusBadge'),
+      ttsIndicator: document.getElementById('ttsIndicator'),
+      charCountHint: document.getElementById('charCountHint'),
+      questionDisplay: document.getElementById('questionDisplay'),
+      buzzerView: document.getElementById('buzzerView'),
+      buzzerBase: document.getElementById('buzzerBase'),
+      buzzerBtn: document.getElementById('buzzerBtn'),
+      buzzerSubText: document.getElementById('buzzerSubText'),
+      answerView: document.getElementById('answerView'),
+      answerTimerText: document.getElementById('answerTimerText'),
+      answerTimerBar: document.getElementById('answerTimerBar'),
+      voicePrimaryBox: document.getElementById('voicePrimaryBox'),
+      voiceWaveform: document.getElementById('voiceWaveform'),
+      liveTranscriptText: document.getElementById('liveTranscriptText'),
+      toggleKeyboardBtn: document.getElementById('toggleKeyboardBtn'),
+      answerForm: document.getElementById('answerForm'),
+      answerInput: document.getElementById('answerInput'),
+      clearInputBtn: document.getElementById('clearInputBtn'),
+      voiceBtn: document.getElementById('voiceBtn'),
+      micIcon: document.getElementById('micIcon'),
+      speechStatus: document.getElementById('speechStatus'),
+      speechStatusText: document.getElementById('speechStatusText'),
+      resultView: document.getElementById('resultView'),
+      judgeBanner: document.getElementById('judgeBanner'),
+      judgeTitle: document.getElementById('judgeTitle'),
+      judgePointBadge: document.getElementById('judgePointBadge'),
+      userAnswerDisplay: document.getElementById('userAnswerDisplay'),
+      correctAnswerDisplay: document.getElementById('correctAnswerDisplay'),
+      explanationDisplay: document.getElementById('explanationDisplay'),
+      nextQuestionBtn: document.getElementById('nextQuestionBtn'),
+      nextQuestionBtnText: document.getElementById('nextQuestionBtnText'),
+      finalView: document.getElementById('finalView'),
+      finalScoreText: document.getElementById('finalScoreText'),
+      finalRankText: document.getElementById('finalRankText'),
+      reviewList: document.getElementById('reviewList'),
+      restartBtn: document.getElementById('restartBtn'),
+      startOverlay: document.getElementById('startOverlay'),
+      startGameBtn: document.getElementById('startGameBtn'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundOnIcon: document.getElementById('soundOnIcon'),
+      soundOffIcon: document.getElementById('soundOffIcon'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      closeSettingsBottomBtn: document.getElementById('closeSettingsBottomBtn'),
+      speedSelect: document.getElementById('speedSelect'),
+      ttsEnableCheckbox: document.getElementById('ttsEnableCheckbox'),
+      customQuestionInput: document.getElementById('customQuestionInput'),
+      customAnswerInput: document.getElementById('customAnswerInput'),
+      customExplanationInput: document.getElementById('customExplanationInput'),
+      addCustomQuestionBtn: document.getElementById('addCustomQuestionBtn'),
+      customMsg: document.getElementById('customMsg'),
+      toastBox: document.getElementById('toastBox')
+    };
+
+    // トースト通知表示関数
+    let toastTimeout = null;
+    function showToast(msg) {
+      el.toastBox.textContent = msg;
+      el.toastBox.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.toastBox.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    /**
+     * 問題文の音声読み上げ（Web Speech API: speechSynthesis）
+     */
+    function speakQuestion(text) {
+      stopQuestionSpeech();
+      if (!state.ttsEnabled || !('speechSynthesis' in window)) return;
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ja-JP';
+      utterance.rate = state.speechRate;
+      utterance.pitch = 1.05;
+
+      // 日本語音声が取得できる場合は優先選択
+      const voices = window.speechSynthesis.getVoices();
+      const jpVoice = voices.find(v => v.lang.includes('ja') && (v.name.includes('Google') || v.name.includes('Kyoko') || v.name.includes('Nanami')))
+        || voices.find(v => v.lang.includes('ja'));
+      if (jpVoice) {
+        utterance.voice = jpVoice;
+      }
+
+      utterance.onstart = () => {
+        if (state.phase === 'READING') {
+          el.ttsIndicator.classList.remove('hidden');
+          el.ttsIndicator.classList.add('inline-flex');
+        }
+      };
+
+      // 音声の単語境界イベントが発火する場合は表示文字位置を同期補正
+      utterance.onboundary = (event) => {
+        if (state.phase === 'READING' && typeof event.charIndex === 'number' && event.charIndex > state.charIndex) {
+          state.charIndex = Math.min(text.length, event.charIndex);
+          const visibleText = text.slice(0, state.charIndex);
+          el.questionDisplay.innerHTML = `${escapeHtml(visibleText)}<span class="typing-cursor"></span>`;
+        }
+      };
+
+      utterance.onend = () => {
+        el.ttsIndicator.classList.add('hidden');
+        el.ttsIndicator.classList.remove('inline-flex');
+      };
+
+      utterance.onerror = () => {
+        el.ttsIndicator.classList.add('hidden');
+        el.ttsIndicator.classList.remove('inline-flex');
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function stopQuestionSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      el.ttsIndicator.classList.add('hidden');
+      el.ttsIndicator.classList.remove('inline-flex');
+    }
+
+    // 音声認識（Web Speech API）の初期化
+    function setupSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        el.voiceBtn.disabled = true;
+        el.voiceBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        el.speechStatusText.textContent = 'このブラウザは音声認識に非対応です（下のテキスト欄を使用してください）';
+        el.voiceWaveform.classList.add('hidden');
+        el.answerForm.classList.remove('hidden');
+        el.answerForm.classList.add('flex');
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'ja-JP';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        state.isListening = true;
+        el.speechStatusText.textContent = '聞き取り中... 声に出して解答してください';
+        el.liveTranscriptText.textContent = '（音声を聞き取っています...）';
+        el.liveTranscriptText.className = 'text-base sm:text-lg font-black text-rose-300 tracking-wide animate-pulse';
+        el.micIcon.classList.add('mic-recording');
+        el.voiceWaveform.classList.remove('opacity-30');
+      };
+
+      recognition.onresult = (event) => {
+        let transcript = '';
+        let isFinal = false;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            isFinal = true;
+          }
+        }
+        el.answerInput.value = transcript;
+        el.liveTranscriptText.textContent = transcript || '（聞き取り中...）';
+        el.liveTranscriptText.className = 'text-xl sm:text-2xl font-black text-amber-300 tracking-wide';
+        toggleClearBtn();
+
+        if (isFinal && transcript.trim().length > 0) {
+          el.speechStatusText.textContent = '音声を認識しました！判定中...';
+          // 音声確定後、少し間を置いて自動判定
+          setTimeout(() => {
+            if (state.phase === 'BUZZED') {
+              evaluateAnswer(el.answerInput.value);
+            }
+          }, 420);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        stopSpeechRecognition();
+        if (event.error === 'not-allowed') {
+          el.speechStatusText.textContent = 'マイク許可がありません。下のキーボード入力をご利用ください';
+          el.answerForm.classList.remove('hidden');
+          el.answerForm.classList.add('flex');
+        } else if (event.error === 'no-speech') {
+          el.speechStatusText.textContent = '音声が検出されませんでした。マイクボタンを押して再試行';
+        } else if (event.error !== 'aborted') {
+          el.speechStatusText.textContent = '音声認識エラー。マイクボタンで再試行かテキスト入力をどうぞ';
+        }
+      };
+
+      recognition.onend = () => {
+        stopSpeechRecognition();
+      };
+
+      state.recognition = recognition;
+    }
+
+    function startSpeechRecognition() {
+      if (!state.recognition) {
+        el.answerForm.classList.remove('hidden');
+        el.answerForm.classList.add('flex');
+        el.answerInput.focus();
+        return;
+      }
+      if (state.isListening) {
+        stopSpeechRecognition();
+        return;
+      }
+      try {
+        state.recognition.start();
+      } catch (e) {
+        console.warn('SpeechRecognition start error:', e);
+      }
+    }
+
+    function stopSpeechRecognition() {
+      state.isListening = false;
+      el.micIcon.classList.remove('mic-recording');
+      el.voiceWaveform.classList.add('opacity-30');
+      if (state.phase === 'BUZZED' && el.speechStatusText.textContent.includes('聞き取り中')) {
+        el.speechStatusText.textContent = '待機中（マイクボタンを押すと再入力できます）';
+      }
+      if (state.recognition) {
+        try {
+          state.recognition.stop();
+        } catch (e) {
+          // ignore
+        }
+      }
+    }
+
+    // ビュー切り替え管理
+    function switchView(viewName) {
+      el.buzzerView.classList.add('hidden');
+      el.answerView.classList.add('hidden');
+      el.resultView.classList.add('hidden');
+      el.finalView.classList.add('hidden');
+
+      if (viewName === 'BUZZER') el.buzzerView.classList.remove('hidden');
+      if (viewName === 'ANSWER') el.answerView.classList.remove('hidden');
+      if (viewName === 'RESULT') el.resultView.classList.remove('hidden');
+      if (viewName === 'FINAL') el.finalView.classList.remove('hidden');
+    }
+
+    // 問題開始処理
+    function startQuestion() {
+      clearInterval(state.typingTimer);
+      clearInterval(state.answerTimer);
+      stopSpeechRecognition();
+      stopQuestionSpeech();
+
+      const currentQ = state.questions[state.currentIndex];
+      state.charIndex = 0;
+      state.phase = 'READING';
+
+      // ヘッダー更新
+      el.progressText.textContent = `第 ${state.currentIndex + 1} / ${state.questions.length} 問`;
+      el.scoreText.textContent = state.score;
+
+      // ステータス表示更新
+      el.statusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30';
+      el.statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>出題中...';
+      el.charCountHint.textContent = 'わかったら早押し！';
+
+      // ボタン有効化
+      el.buzzerBtn.disabled = false;
+      el.buzzerBtn.classList.remove('pressed');
+      el.buzzerSubText.textContent = 'ボタンをタップ、またはスペースキーで解答権を獲得！';
+      switchView('BUZZER');
+
+      // 問題文リセット & 読み上げ開始
+      el.questionDisplay.innerHTML = '<span class="typing-cursor"></span>';
+      speakQuestion(currentQ.q);
+
+      // 1文字ずつ表示するタイマー開始（読み上げ速度に連動）
+      const intervalMs = Math.round(105 / state.speechRate);
+      state.typingTimer = setInterval(() => {
+        if (state.phase !== 'READING') {
+          clearInterval(state.typingTimer);
+          return;
+        }
+
+        if (state.charIndex < currentQ.q.length) {
+          state.charIndex++;
+          const visibleText = currentQ.q.slice(0, state.charIndex);
+          el.questionDisplay.innerHTML = `${escapeHtml(visibleText)}<span class="typing-cursor"></span>`;
+          
+          // 読み上げオフ時のみ電子ティック音を鳴らす
+          if (!state.ttsEnabled && state.charIndex % 2 === 1) {
+            sfx.playTick();
+          }
+        } else {
+          // 全文表示完了
+          clearInterval(state.typingTimer);
+          el.questionDisplay.textContent = currentQ.q;
+          el.statusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          el.statusBadge.innerHTML = '全文表示完了';
+          el.charCountHint.textContent = 'ボタンを押して解答してください';
+        }
+      }, intervalMs);
+    }
+
+    // 早押しボタン押下時の処理
+    function handleBuzz() {
+      if (state.phase !== 'READING') return;
+
+      // 問題文の進行と音声読み上げを即座にストップ！
+      clearInterval(state.typingTimer);
+      stopQuestionSpeech();
+      state.phase = 'BUZZED';
+
+      // 効果音 & 視覚エフェクト
+      sfx.playBuzz();
+      el.buzzerBtn.classList.add('pressed');
+      el.buzzerBase.classList.add('buzz-flash');
+      setTimeout(() => el.buzzerBase.classList.remove('buzz-flash'), 650);
+
+      // 問題モニターの表示更新（止まった位置に「／」スラッシュを表示して早押し感を演出）
+      const currentQ = state.questions[state.currentIndex];
+      const stoppedText = currentQ.q.slice(0, state.charIndex);
+      el.questionDisplay.innerHTML = `${escapeHtml(stoppedText)}<span class="text-amber-400 font-black mx-0.5">／</span>`;
+
+      el.statusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      el.statusBadge.innerHTML = '⚡ 解答権獲得！';
+      el.charCountHint.textContent = `${state.charIndex} / ${currentQ.q.length} 文字目でストップ`;
+
+      // 解答フォーム初期化（テキスト欄はデフォルト折りたたみ・音声入力を主役に）
+      el.answerInput.value = '';
+      el.liveTranscriptText.textContent = '（マイク準備中...）';
+      el.liveTranscriptText.className = 'text-base sm:text-lg font-black text-slate-400 tracking-wide';
+      if (state.recognition) {
+        el.answerForm.classList.add('hidden');
+        el.answerForm.classList.remove('flex');
+      }
+      toggleClearBtn();
+      switchView('ANSWER');
+
+      // 解答制限時間カウントダウン（15秒）
+      startAnswerCountdown(15);
+
+      // ピコーン音の直後に自動で音声認識を起動！
+      setTimeout(() => {
+        if (state.phase === 'BUZZED') {
+          startSpeechRecognition();
+        }
+      }, 220);
+    }
+
+    // 解答制限時間タイマー
+    function startAnswerCountdown(seconds) {
+      clearInterval(state.answerTimer);
+      state.answerTimeLeft = seconds;
+      const totalMs = seconds * 1000;
+      const startTime = Date.now();
+
+      el.answerTimerText.textContent = seconds;
+      el.answerTimerBar.style.width = '100%';
+
+      state.answerTimer = setInterval(() => {
+        if (state.phase !== 'BUZZED') {
+          clearInterval(state.answerTimer);
+          return;
+        }
+        const elapsed = Date.now() - startTime;
+        const remainingMs = Math.max(0, totalMs - elapsed);
+        const remainingSec = Math.ceil(remainingMs / 1000);
+        const pct = (remainingMs / totalMs) * 100;
+
+        el.answerTimerText.textContent = remainingSec;
+        el.answerTimerBar.style.width = `${pct}%`;
+
+        if (remainingMs <= 0) {
+          clearInterval(state.answerTimer);
+          stopSpeechRecognition();
+          evaluateAnswer(el.answerInput.value || '（時間切れ）', true);
+        }
+      }, 100);
+    }
+
+    // 正誤判定処理
+    function evaluateAnswer(rawUserAnswer, isTimeout = false) {
+      if (state.phase !== 'BUZZED') return;
+      state.phase = 'JUDGED';
+      clearInterval(state.answerTimer);
+      stopSpeechRecognition();
+
+      const currentQ = state.questions[state.currentIndex];
+      const normalizedUser = normalizeJapaneseAnswer(rawUserAnswer);
+      const isCorrect = !isTimeout && normalizedUser.length > 0 && currentQ.answers.some(ans => {
+        return normalizeJapaneseAnswer(ans) === normalizedUser;
+      });
+
+      // スコア計算（早押しボーナス：早く押すほど高得点、基本100pt + 最大50pt）
+      let earnedPoints = 0;
+      if (isCorrect) {
+        const ratio = 1 - (state.charIndex / Math.max(1, currentQ.q.length));
+        const speedBonus = Math.round(ratio * 50);
+        earnedPoints = 100 + speedBonus;
+        state.score += earnedPoints;
+        sfx.playCorrect();
+      } else {
+        sfx.playWrong();
+      }
+
+      el.scoreText.textContent = state.score;
+
+      // 履歴保存
+      state.history.push({
+        question: currentQ.q,
+        userAnswer: rawUserAnswer.trim() || '（無回答）',
+        correctAnswer: currentQ.displayAnswer,
+        isCorrect,
+        earnedPoints
+      });
+
+      // 問題文を全文公開
+      el.questionDisplay.textContent = currentQ.q;
+      el.statusBadge.className = isCorrect
+        ? 'inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+        : 'inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      el.statusBadge.textContent = isCorrect ? '正解！' : '不正解...';
+
+      // 判定ビューの更新
+      if (isCorrect) {
+        el.judgeBanner.className = 'flex items-center justify-between px-4 py-3 rounded-xl font-black text-xl sm:text-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg';
+        el.judgeTitle.textContent = '⭕ 正解！';
+        el.judgePointBadge.textContent = `+${earnedPoints} pt`;
+      } else {
+        el.judgeBanner.className = 'flex items-center justify-between px-4 py-3 rounded-xl font-black text-xl sm:text-2xl bg-gradient-to-r from-rose-600 to-red-700 text-white shadow-lg';
+        el.judgeTitle.textContent = isTimeout ? '⏰ 時間切れ！' : '❌ 不正解...';
+        el.judgePointBadge.textContent = '+0 pt';
+      }
+
+      el.userAnswerDisplay.textContent = rawUserAnswer.trim() || '（無回答）';
+      el.correctAnswerDisplay.textContent = currentQ.displayAnswer;
+      el.explanationDisplay.textContent = currentQ.explanation || '解説はありません。';
+
+      // 最終問題かどうかでボタンラベル変更
+      if (state.currentIndex + 1 >= state.questions.length) {
+        el.nextQuestionBtnText.textContent = '最終結果を見る';
+      } else {
+        el.nextQuestionBtnText.textContent = '次の問題へ';
+      }
+
+      switchView('RESULT');
+    }
+
+    // 次の問題へ進む処理
+    function goToNextQuestion() {
+      if (state.currentIndex + 1 < state.questions.length) {
+        state.currentIndex++;
+        startQuestion();
+      } else {
+        showFinalResults();
+      }
+    }
+
+    // 最終リザルト表示
+    function showFinalResults() {
+      state.phase = 'FINISHED';
+      el.statusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      el.statusBadge.textContent = '全問終了';
+      el.charCountHint.textContent = 'お疲れさまでした！';
+      el.questionDisplay.textContent = '全問題が終了しました。下の結果をご確認ください！';
+
+      const correctCount = state.history.filter(h => h.isCorrect).length;
+      const totalCount = state.questions.length;
+      const rate = correctCount / totalCount;
+
+      let rank = 'クイズ見習い';
+      if (rate === 1) rank = '👑 クイズ王（全問正解！）';
+      else if (rate >= 0.8) rank = '🏆 早押しマスター';
+      else if (rate >= 0.5) rank = '✨ クイズチャレンジャー';
+
+      el.finalScoreText.textContent = state.score;
+      el.finalRankText.textContent = `正解数: ${correctCount} / ${totalCount} 問 ｜ 称号: ${rank}`;
+
+      // 振り返りリスト描画
+      el.reviewList.innerHTML = state.history.map((item, idx) => `
+        <div class="p-2.5 rounded-lg bg-slate-900 border ${item.isCorrect ? 'border-emerald-500/30' : 'border-rose-500/30'} flex flex-col gap-1">
+          <div class="flex items-center justify-between text-xs font-extrabold">
+            <span class="${item.isCorrect ? 'text-emerald-400' : 'text-rose-400'}">
+              Q${idx + 1}. ${item.isCorrect ? '⭕ 正解' : '❌ 不正解'}
+            </span>
+            <span class="text-slate-400">正解: <strong class="text-slate-200">${escapeHtml(item.correctAnswer)}</strong></span>
+          </div>
+          <p class="text-xs text-slate-300 line-clamp-2">${escapeHtml(item.question)}</p>
+        </div>
+      `).join('');
+
+      switchView('FINAL');
+    }
+
+    // ゲーム初期化・リスタート
+    function resetAndStartGame() {
+      state.currentIndex = 0;
+      state.score = 0;
+      state.history = [];
+      startQuestion();
+    }
+
+    // XSS対策エスケープ
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function toggleClearBtn() {
+      if (el.answerInput.value.length > 0) {
+        el.clearInputBtn.classList.remove('hidden');
+      } else {
+        el.clearInputBtn.classList.add('hidden');
+      }
+    }
+
+    // イベントリスナー登録
+    window.addEventListener('DOMContentLoaded', () => {
+      setupSpeechRecognition();
+
+      // スタートボタン
+      el.startGameBtn.addEventListener('click', () => {
+        sfx.init();
+        el.startOverlay.classList.add('hidden');
+        resetAndStartGame();
+      });
+
+      // 早押しボタン（タッチ・クリック両対応）
+      el.buzzerBtn.addEventListener('click', () => {
+        handleBuzz();
+      });
+
+      // キーボードショートカット（Spaceで早押し / 結果画面で次へ）
+      window.addEventListener('keydown', (e) => {
+        // 設定モーダルが開いている場合は無視
+        if (!el.settingsModal.classList.contains('hidden')) return;
+        // スタート画面が開いている場合
+        if (!el.startOverlay.classList.contains('hidden')) {
+          if (e.code === 'Space' || e.code === 'Enter') {
+            e.preventDefault();
+            el.startGameBtn.click();
+          }
+          return;
+        }
+      // 音声入力ボタン（再開/停止トグル）
+      el.voiceBtn.addEventListener('click', () => {
+        startSpeechRecognition();
+      });
+
+      // キーボード入力フォーム表示トグル（フォールバック用）
+      el.toggleKeyboardBtn.addEventListener('click', () => {
+        const isHidden = el.answerForm.classList.contains('hidden');
+        if (isHidden) {
+          stopSpeechRecognition();
+          el.answerForm.classList.remove('hidden');
+          el.answerForm.classList.add('flex');
+          el.answerInput.focus();
+        } else {
+          el.answerForm.classList.add('hidden');
+          el.answerForm.classList.remove('flex');
+        }
+      });
+
+      // 次の問題へボタン
+      el.nextQuestionBtn.addEventListener('click', () => {
+        goToNextQuestion();
+      });
+
+      // リスタートボタン
+      el.restartBtn.addEventListener('click', () => {
+        resetAndStartGame();
+      });
+
+      // 効果音 & 読み上げミュート切替
+      el.soundToggleBtn.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        state.ttsEnabled = sfx.enabled;
+        el.ttsEnableCheckbox.checked = state.ttsEnabled;
+        if (!state.ttsEnabled) {
+          stopQuestionSpeech();
+        }
+        el.soundOnIcon.classList.toggle('hidden', !sfx.enabled);
+        el.soundOffIcon.classList.toggle('hidden', sfx.enabled);
+        showToast(sfx.enabled ? '音声・効果音: オン' : '音声・効果音: オフ');
+      });
+
+      // 設定モーダル開閉
+      el.openSettingsBtn.addEventListener('click', () => {
+        el.settingsModal.classList.remove('hidden');
+      });
+      const closeSettings = () => el.settingsModal.classList.add('hidden');
+      el.closeSettingsBtn.addEventListener('click', closeSettings);
+      el.closeSettingsBottomBtn.addEventListener('click', closeSettings);
+
+      // 読み上げ・表示速度変更
+      el.speedSelect.addEventListener('change', (e) => {
+        state.speechRate = Number(e.target.value);
+        showToast('読み上げスピードを変更しました');
+      });
+
+      // 読み上げ音声個別のオン/オフ
+      el.ttsEnableCheckbox.addEventListener('change', (e) => {
+        state.ttsEnabled = e.target.checked;
+        if (!state.ttsEnabled) stopQuestionSpeech();
+        showToast(state.ttsEnabled ? '問題文の読み上げ: オン' : '問題文の読み上げ: オフ');
+      });
+
+      // カスタム問題追加
+      el.addCustomQuestionBtn.addEventListener('click', () => {
+        const qText = el.customQuestionInput.value.trim();
+        const aText = el.customAnswerInput.value.trim();
+        const expText = el.customExplanationInput.value.trim();
+
+        if (!qText || !aText) {
+          showToast('問題文と正解の両方を入力してください');
+          return;
+        }
+
+        const answerList = aText.split(/[,、]/).map(s => s.trim()).filter(Boolean);
+        state.questions.unshift({
+          q: qText,
+          displayAnswer: answerList[0],
+          answers: answerList,
+          explanation: expText || 'カスタム問題です。'
+        });
+
+        el.customQuestionInput.value = '';
+        el.customAnswerInput.value = '';
+        el.customExplanationInput.value = '';
+        closeSettings();
+        showToast('オリジナル問題を追加しました！');
+        resetAndStartGame();
+      });
+    });
+  </script>
+</body>
+</html>
