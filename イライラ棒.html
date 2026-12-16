@@ -19,41 +19,43 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: #05050a;
+      background: #05060c;
       color: #f8fafc;
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui, -apple-system, sans-serif;
       touch-action: none;
     }
 
-    #viewportRoot {
+    #appRoot {
       position: relative;
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 15%, #121629 0%, #070811 65%, #040408 100%);
+      background: radial-gradient(circle at 50% 18%, #11182c 0%, #070913 64%, #030408 100%);
     }
 
-    #viewportRoot.shake-now {
-      animation: screenShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    #appRoot.shake-active {
+      animation: viewportShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
     }
 
-    @keyframes screenShake {
+    @keyframes viewportShake {
       0%, 100% { transform: translate3d(0, 0, 0); }
-      15% { transform: translate3d(-10px, 6px, 0); }
-      30% { transform: translate3d(9px, -7px, 0); }
-      45% { transform: translate3d(-8px, -5px, 0); }
-      60% { transform: translate3d(7px, 6px, 0); }
-      75% { transform: translate3d(-4px, 3px, 0); }
+      14% { transform: translate3d(-11px, 7px, 0); }
+      28% { transform: translate3d(10px, -8px, 0); }
+      42% { transform: translate3d(-9px, -5px, 0); }
+      58% { transform: translate3d(8px, 7px, 0); }
+      74% { transform: translate3d(-5px, 4px, 0); }
     }
 
-    #wireCanvas {
+    #gameCanvas {
       display: block;
       width: 100%;
       height: 100%;
       touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    /* Floating HUD Pill */
+    /* Minimal Top-Left HUD Pill (No recording/camera status text anywhere) */
     #hudPill {
       position: fixed;
       top: 14px;
@@ -61,46 +63,46 @@
       z-index: 20;
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 13px;
+      gap: 9px;
+      padding: 8px 14px;
       border-radius: 999px;
-      background: rgba(10, 12, 22, 0.78);
+      background: rgba(10, 13, 24, 0.8);
       border: 1px solid rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
       font-size: 13px;
       font-weight: 800;
       letter-spacing: 0.03em;
       pointer-events: none;
     }
 
-    #hudDifficultyBadge {
-      padding: 2px 8px;
+    #difficultyBadge {
+      padding: 2px 9px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 900;
       background: rgba(34, 211, 238, 0.18);
       color: #67e8f9;
-      border: 1px solid rgba(34, 211, 238, 0.35);
+      border: 1px solid rgba(34, 211, 238, 0.36);
       transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     }
 
-    #hudPercent {
+    #progressText {
       min-width: 38px;
       text-align: right;
       color: #f8fafc;
       font-variant-numeric: tabular-nums;
     }
 
-    #hudProgressBarWrap {
-      width: 58px;
+    #progressBarTrack {
+      width: 62px;
       height: 7px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.12);
       overflow: hidden;
     }
 
-    #hudProgressBar {
+    #progressBarFill {
       width: 0%;
       height: 100%;
       border-radius: 999px;
@@ -108,17 +110,17 @@
       transition: width 0.08s linear;
     }
 
-    /* Sound Mute Button */
-    #soundBtn {
+    /* Sound Toggle Button */
+    #soundToggleBtn {
       position: fixed;
       top: 14px;
       right: 14px;
-      z-index: 20;
-      width: 42px;
-      height: 42px;
+      z-index: 25;
+      width: 44px;
+      height: 44px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(10, 12, 22, 0.78);
+      background: rgba(10, 13, 24, 0.8);
       color: #f8fafc;
       font-size: 18px;
       display: flex;
@@ -126,16 +128,16 @@
       justify-content: center;
       cursor: pointer;
       backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      transition: transform 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+      touch-action: manipulation;
     }
 
-    #soundBtn:active {
+    #soundToggleBtn:active {
       transform: scale(0.93);
     }
 
-    /* Fullscreen Overlays */
-    .screen-overlay {
+    /* Start & Game Over Overlays */
+    .overlay-screen {
       position: fixed;
       inset: 0;
       z-index: 30;
@@ -143,94 +145,92 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 22px;
+      gap: 20px;
       padding: 24px;
-      background: rgba(5, 6, 12, 0.72);
+      background: rgba(5, 7, 14, 0.74);
       backdrop-filter: blur(6px);
       text-align: center;
     }
 
-    .screen-overlay.active {
+    .overlay-screen.active {
       display: flex;
     }
 
-    .game-title {
+    .title-glow {
       margin: 0;
-      font-size: clamp(2.1rem, 7vw, 3.2rem);
+      font-size: clamp(2.2rem, 7.5vw, 3.4rem);
       font-weight: 900;
       letter-spacing: 0.08em;
       color: #ffffff;
-      text-shadow: 0 0 24px rgba(34, 211, 238, 0.55), 0 4px 16px rgba(0, 0, 0, 0.85);
+      text-shadow: 0 0 26px rgba(34, 211, 238, 0.6), 0 4px 16px rgba(0, 0, 0, 0.9);
     }
 
-    .game-subtitle {
+    .subtitle-text {
       margin: 0;
-      font-size: 0.95rem;
+      font-size: 0.96rem;
       color: #cbd5e1;
-      line-height: 1.6;
+      line-height: 1.65;
     }
 
-    .primary-action-btn {
-      padding: 15px 40px;
+    .btn-primary {
+      padding: 16px 44px;
       border: none;
       border-radius: 999px;
       background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%);
       color: #041019;
-      font-size: 1.15rem;
+      font-size: 1.18rem;
       font-weight: 900;
       letter-spacing: 0.06em;
       cursor: pointer;
-      box-shadow: 0 10px 28px rgba(34, 211, 238, 0.42);
+      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.46);
+      touch-action: manipulation;
       transition: transform 0.12s ease, box-shadow 0.15s ease;
     }
 
-    .primary-action-btn:hover {
-      box-shadow: 0 12px 34px rgba(34, 211, 238, 0.6);
-    }
-
-    .primary-action-btn:active {
+    .btn-primary:active {
       transform: scale(0.95);
     }
 
-    .danger-action-btn {
-      padding: 14px 34px;
+    .btn-danger {
+      padding: 15px 38px;
       border: 1px solid rgba(254, 202, 202, 0.35);
       border-radius: 999px;
       background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
       color: #ffffff;
-      font-size: 1.08rem;
+      font-size: 1.12rem;
       font-weight: 900;
       letter-spacing: 0.05em;
       cursor: pointer;
-      box-shadow: 0 10px 28px rgba(239, 68, 68, 0.45);
+      box-shadow: 0 10px 28px rgba(239, 68, 68, 0.48);
+      touch-action: manipulation;
       transition: transform 0.12s ease;
     }
 
-    .danger-action-btn:active {
+    .btn-danger:active {
       transform: scale(0.95);
     }
 
-    .secondary-action-btn {
+    .btn-secondary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 12px 22px;
+      padding: 13px 24px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(30, 41, 59, 0.9);
       color: #f8fafc;
-      font-size: 0.98rem;
+      font-size: 1rem;
       font-weight: 800;
       text-decoration: none;
       cursor: pointer;
-      transition: transform 0.12s ease, background-color 0.15s ease;
+      touch-action: manipulation;
     }
 
-    .secondary-action-btn:active {
+    .btn-secondary:active {
       transform: scale(0.95);
     }
 
-    /* Horror Jumpscare Overlay (~80% progress right before tighter stretch) */
+    /* Fullscreen Horror Jumpscare Overlay (~80% progress) */
     #jumpscareOverlay {
       position: fixed;
       inset: 0;
@@ -238,55 +238,55 @@
       display: none;
       align-items: center;
       justify-content: center;
-      background: #030001;
+      background: #020001;
       overflow: hidden;
       pointer-events: none;
     }
 
     #jumpscareOverlay.active {
       display: flex;
-      animation: horrorFlash 0.14s infinite alternate;
+      animation: scareBgFlash 0.12s infinite alternate;
     }
 
-    @keyframes horrorFlash {
-      0% { background: #030001; filter: contrast(1.35) saturate(1.75); }
-      100% { background: #220005; filter: contrast(1.85) saturate(2.35); }
+    @keyframes scareBgFlash {
+      0% { background: #020001; filter: contrast(1.4) saturate(1.7); }
+      100% { background: #260006; filter: contrast(1.95) saturate(2.35); }
     }
 
-    .horror-svg-wrap {
-      width: min(92vw, 460px);
-      height: min(82vh, 580px);
+    .horror-art-frame {
+      width: min(96vw, 480px);
+      height: min(88vh, 620px);
       display: flex;
       align-items: center;
       justify-content: center;
-      animation: horrorZoomJitter 0.11s infinite;
+      animation: scareFaceJitter 0.1s infinite;
     }
 
-    @keyframes horrorZoomJitter {
-      0% { transform: scale(1.02) translate(-5px, 3px) rotate(-1.5deg); }
-      25% { transform: scale(1.1) translate(6px, -4px) rotate(1.8deg); }
-      50% { transform: scale(1.05) translate(-4px, -5px) rotate(-1deg); }
-      75% { transform: scale(1.12) translate(5px, 4px) rotate(2deg); }
-      100% { transform: scale(1.03) translate(0, 0) rotate(0deg); }
+    @keyframes scareFaceJitter {
+      0% { transform: scale(1.03) translate(-6px, 4px) rotate(-1.5deg); }
+      25% { transform: scale(1.11) translate(7px, -4px) rotate(1.8deg); }
+      50% { transform: scale(1.06) translate(-5px, -6px) rotate(-1.2deg); }
+      75% { transform: scale(1.13) translate(6px, 5px) rotate(2deg); }
+      100% { transform: scale(1.04) translate(0, 0) rotate(0deg); }
     }
 
-    .horror-glitch-bar {
+    .horror-scanline {
       position: absolute;
       left: 0;
       right: 0;
-      height: 14px;
-      background: rgba(255, 255, 255, 0.16);
+      height: 16px;
+      background: rgba(255, 255, 255, 0.18);
       mix-blend-mode: overlay;
-      animation: glitchScan 0.22s infinite linear;
+      animation: scanlineSweep 0.2s infinite linear;
     }
 
-    @keyframes glitchScan {
-      0% { top: 8%; }
-      50% { top: 54%; }
-      100% { top: 88%; }
+    @keyframes scanlineSweep {
+      0% { top: 6%; }
+      50% { top: 52%; }
+      100% { top: 90%; }
     }
 
-    /* Clear & Reaction Modal */
+    /* Goal & Reaction Replay Modal */
     #clearModal {
       position: fixed;
       inset: 0;
@@ -295,7 +295,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: rgba(4, 6, 12, 0.86);
+      background: rgba(4, 6, 12, 0.88);
       backdrop-filter: blur(10px);
     }
 
@@ -303,7 +303,7 @@
       display: flex;
     }
 
-    .modal-card {
+    .modal-box {
       width: 100%;
       max-width: 440px;
       max-height: 90vh;
@@ -311,8 +311,8 @@
       border-radius: 24px;
       padding: 22px;
       background: rgba(15, 23, 42, 0.96);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -322,57 +322,96 @@
 
     #reactionVideo {
       width: 100%;
-    <!-- Pre-Goal Horror Jumpscare Overlay (~80%) -->
+      max-height: 46vh;
+      border-radius: 14px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+  </style>
+</head>
+<body>
+  <div id="appRoot">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Minimal Top-Left HUD Pill -->
+    <div id="hudPill">
+      <span id="difficultyBadge">序盤</span>
+      <span id="progressText">0%</span>
+      <div id="progressBarTrack">
+        <div id="progressBarFill"></div>
+      </div>
+    </div>
+
+    <!-- Sound Mute Toggle -->
+    <button id="soundToggleBtn" type="button" aria-label="サウンド切替">🔊</button>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="overlay-screen active">
+      <h1 class="title-glow">ビリビリ棒</h1>
+      <p class="subtitle-text">指で光る球をドラッグして<br>ビリビリ壁に触れずにGOALを目指せ</p>
+      <button id="startBtn" type="button" class="btn-primary">スタート</button>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverOverlay" class="overlay-screen">
+      <h2 class="title-glow" style="color: #f87171; text-shadow: 0 0 24px rgba(239, 68, 68, 0.7);">GAME OVER</h2>
+      <p id="gameOverReason" class="subtitle-text">ビリビリ棒に接触しました</p>
+      <button id="retryBtn" type="button" class="btn-danger">再度やり直し</button>
+    </div>
+
+    <!-- Pre-Goal Horror Jumpscare Overlay (~80% progress) -->
     <div id="jumpscareOverlay" aria-hidden="true">
-      <div class="horror-glitch-bar"></div>
-      <div class="horror-svg-wrap">
+      <div class="horror-scanline"></div>
+      <div class="horror-art-frame">
         <svg viewBox="0 0 380 480" width="100%" height="100%" role="img" aria-label="ホラー演出">
           <defs>
-            <radialGradient id="peekingFaceGrad" cx="56%" cy="38%" r="58%">
-              <stop offset="0%" stop-color="#f5f2ed" />
-              <stop offset="58%" stop-color="#c9bfb6" />
-              <stop offset="100%" stop-color="#3b2f2f" />
+            <radialGradient id="paleFaceGrad" cx="56%" cy="38%" r="58%">
+              <stop offset="0%" stop-color="#f8f6f2" />
+              <stop offset="56%" stop-color="#c8beb5" />
+              <stop offset="100%" stop-color="#352929" />
             </radialGradient>
-            <radialGradient id="milkyEyeGrad" cx="50%" cy="45%" r="55%">
+            <radialGradient id="whiteEyeGrad" cx="50%" cy="45%" r="55%">
               <stop offset="0%" stop-color="#ffffff" />
               <stop offset="68%" stop-color="#e2e8f0" />
               <stop offset="100%" stop-color="#64748b" />
             </radialGradient>
-            <linearGradient id="wallEdgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#4e4741" />
-              <stop offset="78%" stop-color="#7c736a" />
-              <stop offset="100%" stop-color="#292420" />
+            <linearGradient id="doorEdgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4b433d" />
+              <stop offset="76%" stop-color="#7c7268" />
+              <stop offset="100%" stop-color="#231e1a" />
             </linearGradient>
           </defs>
 
-          <!-- Pitch black background wall -->
-          <rect x="0" y="0" width="380" height="480" fill="#040406" />
+          <!-- Pitch black background behind doorway -->
+          <rect x="0" y="0" width="380" height="480" fill="#030305" />
 
-          <!-- Dark messy hair falling from behind the doorframe -->
+          <!-- Dark messy hair falling around head -->
           <path
-            d="M112,34 C156,12 248,14 294,58 C334,98 346,192 332,330 L278,360 L150,120 Z"
-            fill="#070709"
+            d="M110,32 C156,10 250,12 296,58 C336,98 348,195 334,335 L278,364 L148,118 Z"
+            fill="#07070a"
           />
 
-          <!-- Peeking face emerging from the left doorframe -->
+          <!-- Pale peeking face emerging from left door edge -->
           <path
-            d="M96,150 C112,86 174,56 232,68 C286,80 314,132 308,205 C302,278 272,348 220,384 C168,420 112,396 92,346 L86,230 Z"
-            fill="url(#peekingFaceGrad)"
+            d="M94,148 C110,84 174,54 234,66 C288,78 316,130 310,206 C304,280 274,350 220,386 C168,422 110,398 90,348 L84,230 Z"
+            fill="url(#paleFaceGrad)"
           />
 
-          <!-- Thin arched eyebrows -->
-          <path d="M138,144 Q165,126 192,146" fill="none" stroke="#181212" stroke-width="4.2" stroke-linecap="round" />
-          <path d="M222,146 Q252,124 282,145" fill="none" stroke="#181212" stroke-width="4.2" stroke-linecap="round" />
+          <!-- High arched thin eyebrows -->
+          <path d="M138,142 Q165,122 192,144" fill="none" stroke="#181212" stroke-width="4.2" stroke-linecap="round" />
+          <path d="M222,144 Q252,120 282,143" fill="none" stroke="#181212" stroke-width="4.2" stroke-linecap="round" />
 
-          <!-- Hollow dark sockets and eerie milky white eyes -->
-          <ellipse cx="164" cy="176" rx="29" ry="25" fill="#12090a" />
-          <ellipse cx="250" cy="176" rx="30" ry="26" fill="#12090a" />
-          <ellipse cx="164" cy="176" rx="22" ry="18" fill="url(#milkyEyeGrad)" />
-          <ellipse cx="250" cy="176" rx="23" ry="19" fill="url(#milkyEyeGrad)" />
-          <circle cx="166" cy="175" r="7.5" fill="#cbd5e1" opacity="0.75" />
-          <circle cx="252" cy="175" r="8" fill="#cbd5e1" opacity="0.75" />
-          <circle cx="158" cy="170" r="3" fill="#ffffff" opacity="0.85" />
-          <circle cx="244" cy="170" r="3" fill="#ffffff" opacity="0.85" />
+          <!-- Hollow dark sockets and glowing milky white eyes -->
+          <ellipse cx="164" cy="176" rx="29" ry="25" fill="#120809" />
+          <ellipse cx="250" cy="176" rx="30" ry="26" fill="#120809" />
+          <ellipse cx="164" cy="176" rx="22" ry="18" fill="url(#whiteEyeGrad)" />
+          <ellipse cx="250" cy="176" rx="23" ry="19" fill="url(#whiteEyeGrad)" />
+          <circle cx="166" cy="175" r="7.5" fill="#cbd5e1" opacity="0.78" />
+          <circle cx="252" cy="175" r="8" fill="#cbd5e1" opacity="0.78" />
+          <circle cx="158" cy="170" r="3" fill="#ffffff" opacity="0.9" />
+          <circle cx="244" cy="170" r="3" fill="#ffffff" opacity="0.9" />
 
           <!-- Nose bridge & nostrils -->
           <path
@@ -383,60 +422,58 @@
             stroke-linecap="round"
           />
 
-          <!-- Wide sinister grinning mouth with bloody gums and teeth -->
+          <!-- Wide blood-stained jagged-tooth grin -->
           <path
             d="M114,258 C148,250 184,268 214,264 C244,260 274,238 294,244 C284,296 254,344 206,356 C158,368 124,330 114,258 Z"
-            fill="#290406"
+            fill="#280305"
             stroke="#5c0b10"
             stroke-width="3"
           />
-          <!-- Upper bloody gum & teeth -->
-          <path d="M118,260 C152,254 184,270 214,266 C244,262 272,243 290,248 L286,268 C252,276 218,284 184,282 C152,280 132,274 118,268 Z" fill="#7f1d1d" />
+          <path d="M118,260 C152,254 184,270 214,266 C244,262 272,243 290,248 L286,268 C252,276 218,284 184,282 C152,280 132,274 118,268 Z" fill="#88131b" />
           <path
             d="M126,263 L132,283 L140,264 L147,286 L156,266 L164,288 L173,268 L182,290 L191,269 L200,290 L209,268 L218,288 L227,266 L236,285 L245,262 L254,281 L263,258 L271,275 L280,252"
-            fill="#e7dec8"
+            fill="#ebe2cc"
             stroke="#78350f"
             stroke-width="1.2"
           />
-          <!-- Lower bloody gum & teeth -->
-          <path d="M126,318 C154,344 196,352 236,332 C258,320 274,298 282,280 L274,308 C246,338 198,354 156,338 C140,332 132,325 126,318 Z" fill="#6b1116" />
+          <path d="M126,318 C154,344 196,352 236,332 C258,320 274,298 282,280 L274,308 C246,338 198,354 156,338 C140,332 132,325 126,318 Z" fill="#6f1016" />
           <path
             d="M134,316 L142,296 L150,322 L159,298 L168,326 L177,300 L186,328 L195,301 L204,327 L213,299 L222,323 L231,295 L240,317 L249,289 L258,308 L266,282"
-            fill="#dfd5be"
+            fill="#e2d7bf"
             stroke="#78350f"
             stroke-width="1.2"
           />
 
-          <!-- Dark & bloody streaks -->
+          <!-- Blood drips -->
           <path
             d="M136,202 C133,222 137,238 133,256 M276,198 C280,220 275,235 280,248 M168,348 C165,368 169,384 165,402 M194,354 C192,374 196,390 193,408"
             fill="none"
-            stroke="#881337"
-            stroke-width="4"
+            stroke="#991b1b"
+            stroke-width="4.2"
             stroke-linecap="round"
           />
 
-          <!-- Vertical door/wall edge on left side where face peeks out -->
-          <rect x="0" y="0" width="92" height="480" fill="url(#wallEdgeGrad)" />
-          <line x1="92" y1="0" x2="92" y2="480" stroke="#181512" stroke-width="5" />
-          <path d="M24,18 L24,462 M58,36 L58,444" stroke="#2c2622" stroke-width="2" opacity="0.55" />
+          <!-- Dark wooden door edge on left -->
+          <rect x="0" y="0" width="92" height="480" fill="url(#doorEdgeGrad)" />
+          <line x1="92" y1="0" x2="92" y2="480" stroke="#181411" stroke-width="5" />
+          <path d="M24,18 L24,462 M58,36 L58,444" stroke="#2c2520" stroke-width="2" opacity="0.55" />
         </svg>
       </div>
     </div>
 
-    <!-- Goal & Reaction Playback Modal -->
+    <!-- Goal & Reaction Replay Modal -->
     <div id="clearModal">
-      <div class="modal-card">
-        <h2 style="margin: 0; font-size: 1.75rem; font-weight: 900; color: #34d399;">ゴール達成</h2>
+      <div class="modal-box">
+        <h2 style="margin: 0; font-size: 1.75rem; font-weight: 900; color: #34d399;">ゴール達成！</h2>
         <video id="reactionVideo" controls playsinline></video>
-        <div id="noVideoNotice" style="display: none; padding: 24px 12px; color: #94a3b8; font-size: 0.9rem;">
+        <div id="noVideoNotice" style="display: none; padding: 20px 10px; color: #94a3b8; font-size: 0.9rem;">
           カメラ録画データはありません（カメラ未許可または非対応環境）
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
-          <button id="replayBtn" type="button" class="primary-action-btn" style="padding: 12px 26px; font-size: 1rem;">
-            再度やり直し
+          <button id="modalRetryBtn" type="button" class="btn-primary" style="padding: 13px 28px; font-size: 1rem;">
+            もう一度プレイ
           </button>
-          <a id="downloadLink" href="#" download="reaction.webm" class="secondary-action-btn" style="display: none;">
+          <a id="downloadLink" href="#" download="reaction.webm" class="btn-secondary" style="display: none;">
             録画を保存
           </a>
         </div>
@@ -449,16 +486,16 @@
       'use strict';
 
       // =====================================================
-      // DOM References
+      // Safe DOM Lookups
       // =====================================================
-      const viewportRoot = document.getElementById('viewportRoot');
-      const canvas = document.getElementById('wireCanvas');
+      const appRoot = document.getElementById('appRoot');
+      const canvas = document.getElementById('gameCanvas');
       const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
 
-      const hudDifficultyBadge = document.getElementById('hudDifficultyBadge');
-      const hudPercent = document.getElementById('hudPercent');
-      const hudProgressBar = document.getElementById('hudProgressBar');
-      const soundBtn = document.getElementById('soundBtn');
+      const difficultyBadge = document.getElementById('difficultyBadge');
+      const progressText = document.getElementById('progressText');
+      const progressBarFill = document.getElementById('progressBarFill');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
 
       const startOverlay = document.getElementById('startOverlay');
       const startBtn = document.getElementById('startBtn');
@@ -471,48 +508,72 @@
       const clearModal = document.getElementById('clearModal');
       const reactionVideo = document.getElementById('reactionVideo');
       const noVideoNotice = document.getElementById('noVideoNotice');
-      const replayBtn = document.getElementById('modalRetryBtn') || document.getElementById('replayBtn');
-      const downloadLink = document.getElementById('downloadRecBtn') || document.getElementById('downloadLink');
+      const modalRetryBtn = document.getElementById('modalRetryBtn');
+      const downloadLink = document.getElementById('downloadLink');
 
       if (!canvas || !ctx) {
         return;
       }
 
       // =====================================================
-      // Web Audio Sound Synthesizer
+      // Clean Single-Fire Button Binder (Click + Touchend)
       // =====================================================
-      const audio = {
-        enabled: true,
-        ctx: null,
+      function bindButtonOnce(el, handler) {
+        if (!el || typeof handler !== 'function') return;
+        let lastTriggerTime = 0;
 
-        ensure() {
+        const invoke = (e) => {
+          if (e) {
+            if (e.type === 'touchend') {
+              e.preventDefault();
+            }
+            e.stopPropagation();
+          }
+          const now = Date.now();
+          if (now - lastTriggerTime < 280) return;
+          lastTriggerTime = now;
+          handler();
+        };
+
+        el.addEventListener('touchend', invoke, { passive: false });
+        el.addEventListener('click', invoke);
+      }
+
+      // =====================================================
+      // Non-Blocking Web Audio Sound Effects
+      // =====================================================
+      const soundFX = {
+        enabled: true,
+        audioCtx: null,
+
+        unlock() {
           if (!this.enabled) return null;
           try {
-            if (!this.ctx) {
-              const AudioCtx = window.AudioContext || window.webkitAudioContext;
-              if (AudioCtx) {
-                this.ctx = new AudioCtx();
+            if (!this.audioCtx) {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (Ctx) {
+                this.audioCtx = new Ctx();
               }
             }
-            if (this.ctx && this.ctx.state === 'suspended') {
-              this.ctx.resume().catch(() => {});
+            if (this.audioCtx && this.audioCtx.state === 'suspended') {
+              this.audioCtx.resume().catch(() => {});
             }
           } catch (_) {}
-          return this.ctx;
+          return this.audioCtx;
         },
 
-        playShock() {
-          const ac = this.ensure();
+        playBuzzer() {
+          const ac = this.unlock();
           if (!ac) return;
           try {
             const now = ac.currentTime;
             const osc = ac.createOscillator();
             const gain = ac.createGain();
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(140, now);
-            osc.frequency.exponentialRampToValueAtTime(52, now + 0.32);
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(50, now + 0.32);
 
-            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.setValueAtTime(0.26, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
 
             osc.connect(gain);
@@ -522,41 +583,41 @@
           } catch (_) {}
         },
 
-        playHorrorJumpscare() {
-          const ac = this.ensure();
+        playShriek() {
+          const ac = this.unlock();
           if (!ac) return;
           try {
             const now = ac.currentTime;
-            const freqs = [240, 339, 480, 742];
+            const freqs = [245, 342, 488, 760];
             freqs.forEach((f, idx) => {
               const osc = ac.createOscillator();
               const gain = ac.createGain();
               osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
               osc.frequency.setValueAtTime(f, now);
-              osc.frequency.linearRampToValueAtTime(f * 1.28, now + 0.25);
-              osc.frequency.exponentialRampToValueAtTime(Math.max(70, f * 0.45), now + 1.35);
+              osc.frequency.linearRampToValueAtTime(f * 1.3, now + 0.24);
+              osc.frequency.exponentialRampToValueAtTime(Math.max(72, f * 0.45), now + 1.28);
 
               gain.gain.setValueAtTime(0.16, now);
-              gain.gain.exponentialRampToValueAtTime(0.001, now + 1.38);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
 
               osc.connect(gain);
               gain.connect(ac.destination);
               osc.start(now);
-              osc.stop(now + 1.4);
+              osc.stop(now + 1.32);
             });
           } catch (_) {}
         },
 
-        playGoal() {
-          const ac = this.ensure();
+        playClearChime() {
+          const ac = this.unlock();
           if (!ac) return;
           try {
             const now = ac.currentTime;
             const notes = [523.25, 659.25, 783.99, 1046.5];
-            notes.forEach((freq, idx) => {
+            notes.forEach((freq, i) => {
               const osc = ac.createOscillator();
               const gain = ac.createGain();
-              const t0 = now + idx * 0.085;
+              const t0 = now + i * 0.085;
               osc.type = 'triangle';
               osc.frequency.setValueAtTime(freq, t0);
 
@@ -572,39 +633,55 @@
         }
       };
 
-      if (soundBtn) {
-        soundBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          audio.enabled = !audio.enabled;
-          soundBtn.textContent = audio.enabled ? '🔊' : '🔇';
-          if (audio.enabled) {
-            audio.ensure();
-          }
-        });
-      }
+      bindButtonOnce(soundToggleBtn, () => {
+        soundFX.enabled = !soundFX.enabled;
+        if (soundToggleBtn) {
+          soundToggleBtn.textContent = soundFX.enabled ? '🔊' : '🔇';
+        }
+        if (soundFX.enabled) {
+          soundFX.unlock();
+        }
+      });
 
       // =====================================================
-      // Front-Camera & MediaRecorder Controller (audio: false)
+      // Non-Blocking Silent Front-Camera Recorder (audio: false)
       // =====================================================
-      const recorderCtrl = {
+      const cameraRecorder = {
         stream: null,
         recorder: null,
         chunks: [],
         blobUrl: null,
-        stopCallback: null,
-        status: 'idle', // 'idle' | 'requesting' | 'recording' | 'denied'
-        recordingStartedAt: 0,
-        minClipDurationMs: 450,
-        autoStopTimerId: null,
-        autoDownloadOnStop: false,
+        fileName: 'reaction.webm',
+        startedAt: 0,
+        postScareTimerId: null,
+        pendingCallback: null,
 
-        clearAutoStopTimer() {
-          if (this.autoStopTimerId) {
-            clearTimeout(this.autoStopTimerId);
-            this.autoStopTimerId = null;
+        pickSupportedMime() {
+          if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+            return '';
+          }
+          const candidates = [
+            'video/webm;codecs=vp9',
+            'video/webm;codecs=vp8',
+            'video/webm',
+            'video/mp4'
+          ];
+          for (let i = 0; i < candidates.length; i++) {
+            if (MediaRecorder.isTypeSupported(candidates[i])) {
+              return candidates[i];
+            }
+          }
+          return '';
+        },
+
+        clearPostScareTimer() {
+          if (this.postScareTimerId !== null) {
+            clearTimeout(this.postScareTimerId);
+            this.postScareTimerId = null;
           }
         },
-        revokeBlobUrl() {
+
+        revokeClipUrl() {
           if (this.blobUrl) {
             try {
               URL.revokeObjectURL(this.blobUrl);
@@ -613,162 +690,106 @@
           }
         },
 
-        hasBriefClip() {
-          const elapsed = this.recordingStartedAt > 0 ? performance.now() - this.recordingStartedAt : 0;
-          return this.chunks.length > 0 && elapsed >= this.minClipDurationMs;
-        },
-
-        triggerAutoDownload(filename = 'reaction.webm') {
-          if (!this.blobUrl) return false;
+        downloadClip() {
+          if (!this.blobUrl) return;
           try {
-            const anchor = document.createElement('a');
-            anchor.href = this.blobUrl;
-            anchor.download = filename;
-            anchor.rel = 'noopener';
-            anchor.style.display = 'none';
-            document.body.appendChild(anchor);
-            anchor.click();
+            const a = document.createElement('a');
+            a.href = this.blobUrl;
+            a.download = this.fileName || 'reaction.webm';
+            a.rel = 'noopener';
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
             setTimeout(() => {
               try {
-                document.body.removeChild(anchor);
+                document.body.removeChild(a);
               } catch (_) {}
             }, 150);
-            return true;
-          } catch (_) {
-            return false;
-          }
+          } catch (_) {}
         },
 
-        requestStreamWithTimeout(timeoutMs = 3500) {
-          if (this.stream && this.stream.active) {
-            return Promise.resolve(this.stream);
-          }
-
-          if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-            this.status = 'denied';
-            return Promise.resolve(null);
-          }
-
-          this.status = 'requesting';
-
-          return new Promise((resolve) => {
-            let done = false;
-            const timer = setTimeout(() => {
-              if (!done) {
-                done = true;
-                this.status = 'denied';
-                resolve(null);
+        async initAndStartAsync() {
+          try {
+            if (this.recorder && this.recorder.state === 'recording') {
+              return;
+            }
+            if (!this.stream || !this.stream.active) {
+              if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                return;
               }
-            }, timeoutMs);
-
-            navigator.mediaDevices
-              .getUserMedia({
+              this.stream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
                 audio: false
-              })
-              .then((stream) => {
-                clearTimeout(timer);
-                if (done) {
-                  try {
-                    stream.getTracks().forEach((tr) => tr.stop());
-                  } catch (_) {}
-                  return;
-                }
-                done = true;
-                this.stream = stream;
-                resolve(stream);
-              })
-              .catch(() => {
-                clearTimeout(timer);
-                if (!done) {
-                  done = true;
-                  this.status = 'denied';
-                  resolve(null);
-                }
               });
-          });
-        },
+            }
+            if (!this.stream || !this.stream.active || typeof MediaRecorder === 'undefined') {
+              return;
+            }
+            if (game.state !== 'playing' && game.state !== 'jumpscare') {
+              return;
+            }
 
-        startRecording() {
-          if (!this.stream || !this.stream.active || typeof MediaRecorder === 'undefined') {
-            return;
-          }
-          if (this.recorder && this.recorder.state === 'recording') {
-            this.status = 'recording';
-            return;
-          }
+            this.clearPostScareTimer();
+            this.revokeClipUrl();
+            this.chunks = [];
+            this.startedAt = 0;
 
-          this.clearAutoStopTimer();
-          this.autoDownloadOnStop = false;
-          this.revokeBlobUrl();
-          this.chunks = [];
-          this.recordingStartedAt = 0;
-          const mimeType = this.pickMimeType();
-
-          try {
+            const mimeType = this.pickSupportedMime();
             const rec = new MediaRecorder(this.stream, mimeType ? { mimeType } : undefined);
+
             rec.ondataavailable = (ev) => {
               if (ev.data && ev.data.size > 0) {
                 this.chunks.push(ev.data);
               }
             };
+
             rec.onstop = () => {
-              this.clearAutoStopTimer();
-              const elapsed = this.recordingStartedAt > 0 ? performance.now() - this.recordingStartedAt : 0;
-              const hasBrief = this.chunks.length > 0 && elapsed >= this.minClipDurationMs;
-              const type = rec.mimeType || mimeType || 'video/webm';
-              const fileName = type.includes('mp4') ? 'reaction.mp4' : 'reaction.webm';
+              this.clearPostScareTimer();
+              const elapsedMs = this.startedAt > 0 ? performance.now() - this.startedAt : 0;
+              const actualType = rec.mimeType || mimeType || 'video/webm';
+              this.fileName = actualType.includes('mp4') ? 'reaction.mp4' : 'reaction.webm';
 
               if (this.chunks.length > 0) {
-                const blob = new Blob(this.chunks, { type });
-                this.revokeBlobUrl();
+                const blob = new Blob(this.chunks, { type: actualType });
+                this.revokeClipUrl();
                 this.blobUrl = URL.createObjectURL(blob);
                 if (downloadLink) {
                   downloadLink.href = this.blobUrl;
-                  downloadLink.download = fileName;
+                  downloadLink.download = this.fileName;
                 }
-                if (this.autoDownloadOnStop) {
-                  this.autoDownloadOnStop = false;
-                  this.triggerAutoDownload(fileName);
-                }
-              } else {
-                this.autoDownloadOnStop = false;
               }
-              this.status = this.stream && this.stream.active ? 'idle' : 'denied';
-              const cb = this.stopCallback;
-              this.stopCallback = null;
+
+              const cb = this.pendingCallback;
+              this.pendingCallback = null;
               if (typeof cb === 'function') {
-                cb({ hasBrief, fileName });
+                cb({ elapsedMs, hasVideo: Boolean(this.blobUrl) });
               }
             };
-            rec.start(200);
+
+            rec.start(250);
             this.recorder = rec;
-            this.recordingStartedAt = performance.now();
-            this.status = 'recording';
+            this.startedAt = performance.now();
           } catch (_) {
-            this.status = 'denied';
+            // Camera denied or unavailable: gameplay continues uninterrupted
           }
         },
 
-        scheduleStopAfter(delayMs = 5000, autoSave = true) {
-          this.clearAutoStopTimer();
-          if (autoSave) {
-            this.autoDownloadOnStop = true;
-          }
-          this.autoStopTimerId = setTimeout(() => {
-            this.autoStopTimerId = null;
-            this.stopRecording(({ hasBrief, fileName }) => {
-              if (autoSave && hasBrief && this.blobUrl) {
-                this.triggerAutoDownload(fileName || 'reaction.webm');
+        scheduleAutoStopAndDownload(delayMs = 5000) {
+          this.clearPostScareTimer();
+          this.postScareTimerId = setTimeout(() => {
+            this.postScareTimerId = null;
+            this.stopAndFinalize(({ hasVideo }) => {
+              if (hasVideo) {
+                this.downloadClip();
               }
             });
           }, delayMs);
         },
 
-        stopRecording(onStopped) {
-          this.clearAutoStopTimer();
-          this.stopCallback = onStopped || null;
+        stopAndFinalize(onDone) {
+          this.clearPostScareTimer();
           if (this.recorder && this.recorder.state === 'recording') {
+            this.pendingCallback = onDone || null;
             try {
               this.recorder.requestData();
             } catch (_) {}
@@ -777,75 +798,72 @@
               return;
             } catch (_) {}
           }
-          const shouldDownload = this.autoDownloadOnStop;
-          this.autoDownloadOnStop = false;
-          const hasBrief = this.hasBriefClip();
-          this.status = this.stream && this.stream.active ? 'idle' : 'denied';
-          if (shouldDownload && hasBrief && this.blobUrl) {
-            this.triggerAutoDownload('reaction.webm');
-          }
-          const cb = this.stopCallback;
-          this.stopCallback = null;
-          if (typeof cb === 'function') {
-            cb({ hasBrief, fileName: 'reaction.webm' });
+          const elapsedMs = this.startedAt > 0 ? performance.now() - this.startedAt : 0;
+          if (typeof onDone === 'function') {
+            onDone({ elapsedMs, hasVideo: Boolean(this.blobUrl) });
           }
         },
 
-        releaseAllTracks() {
-          this.stopRecording(() => {
-            if (this.stream) {
-              try {
-                this.stream.getTracks().forEach((tr) => tr.stop());
-              } catch (_) {}
-              this.stream = null;
-            }
-          });
+        cleanupAll() {
+          this.clearPostScareTimer();
+          if (this.recorder && this.recorder.state === 'recording') {
+            try {
+              this.recorder.stop();
+            } catch (_) {}
+          }
+          if (this.stream) {
+            try {
+              this.stream.getTracks().forEach((track) => track.stop());
+            } catch (_) {}
+            this.stream = null;
+          }
         }
       };
 
       // =====================================================
-      // Game State & ~3600px Progressive Buzz-Wire Course
+      // Game State & Winding Buzz-Wire Course (~3400px)
       // =====================================================
-      const state = {
-        phase: 'idle', // 'idle' | 'playing' | 'gameover' | 'jumpscare' | 'cleared'
+      const game = {
+        state: 'idle', // 'idle' | 'playing' | 'jumpscare' | 'gameover' | 'cleared'
         viewW: window.innerWidth || 390,
         viewH: window.innerHeight || 844,
-        worldHeight: 3600,
+        worldHeight: 3400,
         cameraY: 0,
         targetCameraY: 0,
 
         orbX: 0,
         orbY: 0,
-        orbRadius: 10,
-        corridorRadius: 28,
-        dragging: false,
-        activePointerId: null,
+        orbRadius: 8.5,
+        baseCorridorRadius: 28,
+
+        isDragging: false,
+        pointerId: null,
+        lastClientX: 0,
+        lastClientY: 0,
 
         progress: 0,
-        jumpscareTriggered: false,
-        jumpscareTimerId: null,
+        scareTriggered: false,
+        scareHideTimerId: null,
 
         pathPoints: [],
         sparks: [],
-        time: 0,
         rafId: null,
-        lastTs: 0
+        lastFrameTs: 0
       };
 
       function buildCourse() {
-        const w = Math.max(260, state.viewW);
-        const worldH = 3600;
-        state.worldHeight = worldH;
+        const w = Math.max(260, game.viewW);
+        const worldH = 3400;
+        game.worldHeight = worldH;
 
         const centerX = w * 0.5;
-        // Noticeably gentler turns and wider sway across the entire course
         const ampEasy = Math.min(w * 0.11, 46);
         const ampMid = Math.min(w * 0.21, 96);
         const ampLate = Math.min(w * 0.27, 124);
         const ampFinal = Math.min(w * 0.29, 134);
 
         const anchors = [];
-        const anchorCount = 28;
+        const anchorCount = 26;
 
         for (let i = 0; i <= anchorCount; i++) {
           const t = i / anchorCount;
@@ -855,41 +873,33 @@
           if (i === 0 || i === anchorCount) {
             x = centerX;
           } else if (t < 0.35) {
-            // Opening (~0% - 35%): very gentle sinusoidal curve with wide room
             const localT = t / 0.35;
             x = centerX + Math.sin(t * Math.PI * 2.0) * ampEasy * (0.3 + 0.7 * localT);
-          } else if (t < 0.70) {
-            // Mid (~35% - 70%): smooth sinusoidal wave with soft turns
-            const localT = (t - 0.35) / 0.35;
-            const amp = ampEasy + (ampMid - ampEasy) * localT;
-            x = centerX + Math.sin(t * Math.PI * (4.6 + localT * 1.4)) * amp;
-          } else if (t < 0.90) {
-            // Late (~70% - 90%): gradual S-curves without harsh snaps
-            const localT = (t - 0.70) / 0.20;
-            const amp = ampMid + (ampLate - ampMid) * localT;
-            x = Math.max(48, Math.min(w - 48, centerX + Math.sin(t * Math.PI * (8.4 + localT * 1.6)) * amp));
+          } else if (t < 0.80) {
+            const localT = (t - 0.35) / 0.45;
+            const amp = ampEasy + (ampLate - ampEasy) * localT;
+            x = Math.max(48, Math.min(w - 48, centerX + Math.sin(t * Math.PI * (4.6 + localT * 3.8)) * amp));
           } else {
-            // Final stretch (~90% - 100%): smooth approach into GOAL
-            const localT = (t - 0.90) / 0.10;
+            const localT = (t - 0.80) / 0.20;
             const amp = ampLate + (ampFinal - ampLate) * localT;
-            x = Math.max(48, Math.min(w - 48, centerX + Math.sin(t * Math.PI * 10.5) * amp * (1 - 0.25 * localT)));
+            x = Math.max(48, Math.min(w - 48, centerX + Math.sin(t * Math.PI * 10.2) * amp * (1 - 0.25 * localT)));
           }
 
           anchors.push({ x, y });
         }
 
-        // Smooth Catmull-Rom spline sampling
+        // Smooth Catmull-Rom interpolation
         const sampled = [];
-        const steps = 20;
+        const subSteps = 20;
         for (let i = 0; i < anchors.length - 1; i++) {
           const p0 = anchors[Math.max(0, i - 1)];
           const p1 = anchors[i];
           const p2 = anchors[i + 1];
           const p3 = anchors[Math.min(anchors.length - 1, i + 2)];
 
-          for (let s = 0; s <= steps; s++) {
+          for (let s = 0; s <= subSteps; s++) {
             if (i > 0 && s === 0) continue;
-            const u = s / steps;
+            const u = s / subSteps;
             const u2 = u * u;
             const u3 = u2 * u;
 
@@ -910,46 +920,41 @@
           }
         }
 
-        // Compute arc-length and generous corridor radii throughout the course
-        let totalLen = 0;
+        let totalDist = 0;
         sampled[0].dist = 0;
         for (let i = 1; i < sampled.length; i++) {
-          totalLen += Math.hypot(sampled[i].x - sampled[i - 1].x, sampled[i].y - sampled[i - 1].y);
-          sampled[i].dist = totalLen;
+          totalDist += Math.hypot(sampled[i].x - sampled[i - 1].x, sampled[i].y - sampled[i - 1].y);
+          sampled[i].dist = totalDist;
         }
 
         const baseRadius = Math.max(24, Math.min(34, w * 0.072));
+        game.baseCorridorRadius = baseRadius;
+
         for (let i = 0; i < sampled.length; i++) {
-          const t = totalLen > 0 ? sampled[i].dist / totalLen : 0;
+          const t = totalDist > 0 ? sampled[i].dist / totalDist : 0;
           sampled[i].t = t;
 
           if (t < 0.35) {
-            // Extra-wide opening corridor (0% - 35%)
+            // Wide and gentle opening (0% - 35%)
             sampled[i].radius = baseRadius * (2.05 - 0.12 * (t / 0.35));
-          } else if (t < 0.70) {
-            const m = (t - 0.35) / 0.35;
-            sampled[i].radius = baseRadius * (1.93 - 0.25 * m);
           } else if (t < 0.80) {
-            // Pre-80% stretch (70% - 80%)
-            const h = (t - 0.70) / 0.10;
-            sampled[i].radius = baseRadius * (1.68 - 0.12 * h);
+            // Gradually narrowing mid-late section (35% - 80%)
+            const m = (t - 0.35) / 0.45;
+            sampled[i].radius = baseRadius * (1.93 - 0.37 * m);
           } else {
-            // From 80% progress to GOAL: noticeably narrower corridor path
+            // From 80% progress to GOAL: narrower corridor path for a tense finish
             const f = (t - 0.80) / 0.20;
             sampled[i].radius = baseRadius * (1.24 - 0.14 * f);
           }
         }
 
-        state.pathPoints = sampled;
-        state.corridorRadius = sampled[0].radius;
-        // Smaller, forgiving orb (~8.5px)
-        state.orbRadius = 8.5;
-
-        state.orbX = sampled[0].x;
-        state.orbY = sampled[0].y;
-        state.cameraY = 0;
-        state.targetCameraY = 0;
-        state.progress = 0;
+        game.pathPoints = sampled;
+        game.orbRadius = 8.5;
+        game.orbX = sampled[0].x;
+        game.orbY = sampled[0].y;
+        game.cameraY = 0;
+        game.targetCameraY = 0;
+        game.progress = 0;
         updateHud(0);
       }
 
@@ -957,76 +962,76 @@
         const clamped = Math.max(0, Math.min(1, t));
         const pct = Math.round(clamped * 100);
 
-        if (hudPercent) {
-          hudPercent.textContent = `${pct}%`;
+        if (progressText) {
+          progressText.textContent = `${pct}%`;
         }
-        if (hudProgressBar) {
-          hudProgressBar.style.width = `${pct}%`;
+        if (progressBarFill) {
+          progressBarFill.style.width = `${pct}%`;
         }
 
-        let stageLabel = '序盤';
+        let label = '序盤';
         let bg = 'rgba(34, 211, 238, 0.18)';
         let color = '#67e8f9';
-        let border = 'rgba(34, 211, 238, 0.35)';
+        let border = 'rgba(34, 211, 238, 0.36)';
 
-        if (clamped >= 0.90) {
-          stageLabel = '極限';
+        if (clamped >= 0.88) {
+          label = '極限';
           bg = 'rgba(239, 68, 68, 0.26)';
           color = '#fca5a5';
           border = 'rgba(239, 68, 68, 0.58)';
         } else if (clamped >= 0.62) {
-          stageLabel = '終盤';
+          label = '終盤';
           bg = 'rgba(249, 115, 22, 0.24)';
           color = '#fdba74';
           border = 'rgba(249, 115, 22, 0.48)';
         } else if (clamped >= 0.28) {
-          stageLabel = '中盤';
+          label = '中盤';
           bg = 'rgba(250, 204, 21, 0.18)';
           color = '#fde047';
           border = 'rgba(250, 204, 21, 0.38)';
         }
 
-        if (hudDifficultyBadge) {
-          hudDifficultyBadge.textContent = stageLabel;
-          hudDifficultyBadge.style.backgroundColor = bg;
-          hudDifficultyBadge.style.color = color;
-          hudDifficultyBadge.style.borderColor = border;
+        if (difficultyBadge) {
+          difficultyBadge.textContent = label;
+          difficultyBadge.style.backgroundColor = bg;
+          difficultyBadge.style.color = color;
+          difficultyBadge.style.borderColor = border;
         }
       }
 
       function resizeCanvas() {
-        state.viewW = Math.max(260, window.innerWidth || 390);
-        state.viewH = Math.max(320, window.innerHeight || 844);
+        game.viewW = Math.max(260, window.innerWidth || 390);
+        game.viewH = Math.max(320, window.innerHeight || 844);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-        canvas.width = Math.floor(state.viewW * dpr);
-        canvas.height = Math.floor(state.viewH * dpr);
+        canvas.width = Math.floor(game.viewW * dpr);
+        canvas.height = Math.floor(game.viewH * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        const prevProgress = state.progress;
+        const prevProgress = game.progress;
         buildCourse();
 
-        if (prevProgress > 0 && state.phase === 'playing' && state.pathPoints.length > 0) {
+        if (prevProgress > 0 && (game.state === 'playing' || game.state === 'jumpscare') && game.pathPoints.length > 0) {
           const idx = Math.min(
-            state.pathPoints.length - 1,
-            Math.floor(prevProgress * (state.pathPoints.length - 1))
+            game.pathPoints.length - 1,
+            Math.floor(prevProgress * (game.pathPoints.length - 1))
           );
-          const pt = state.pathPoints[idx];
-          state.orbX = pt.x;
-          state.orbY = pt.y;
-          state.progress = prevProgress;
+          const pt = game.pathPoints[idx];
+          game.orbX = pt.x;
+          game.orbY = pt.y;
+          game.progress = prevProgress;
           updateHud(prevProgress);
         }
       }
 
       // =====================================================
-      // Collision, Game Over, Pre-Goal Jumpscare & Goal Flow
+      // Wire Distance Check, Collisions, Horror & Goal Flow
       // =====================================================
-      function closestWireInfo(wx, wy) {
-        const pts = state.pathPoints;
+      function getClosestWireSegment(wx, wy) {
+        const pts = game.pathPoints;
         let bestDistSq = Infinity;
         let bestT = 0;
-        let bestRadius = state.corridorRadius;
+        let bestRadius = game.baseCorridorRadius;
 
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i];
@@ -1048,8 +1053,8 @@
           if (distSq < bestDistSq) {
             bestDistSq = distSq;
             bestT = a.t + (b.t - a.t) * proj;
-            const rA = a.radius || state.corridorRadius;
-            const rB = b.radius || state.corridorRadius;
+            const rA = a.radius || game.baseCorridorRadius;
+            const rB = b.radius || game.baseCorridorRadius;
             bestRadius = rA + (rB - rA) * proj;
           }
         }
@@ -1061,113 +1066,118 @@
         };
       }
 
-      function emitSparks(wx, wy, count = 28) {
+      function spawnSparks(wx, wy, count = 32) {
         for (let i = 0; i < count; i++) {
           const angle = Math.random() * Math.PI * 2;
-          const speed = 1.6 + Math.random() * 6.2;
-          state.sparks.push({
+          const speed = 1.6 + Math.random() * 6.4;
+          game.sparks.push({
             x: wx,
             y: wy,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
             life: 1,
-            decay: 0.032 + Math.random() * 0.038
+            decay: 0.03 + Math.random() * 0.035
           });
         }
       }
 
-      function triggerGameOver(reasonText) {
-        if (state.phase !== 'playing') return;
-        state.phase = 'gameover';
-        state.dragging = false;
-        state.activePointerId = null;
+      function triggerGameOver(reason) {
+        if (game.state !== 'playing' && game.state !== 'jumpscare') return;
+        game.state = 'gameover';
+        game.isDragging = false;
+        game.pointerId = null;
 
-        if (state.jumpscareTimerId) {
-          clearTimeout(state.jumpscareTimerId);
-          state.jumpscareTimerId = null;
+        if (game.scareHideTimerId !== null) {
+          clearTimeout(game.scareHideTimerId);
+          game.scareHideTimerId = null;
         }
         if (jumpscareOverlay) {
           jumpscareOverlay.classList.remove('active');
         }
-
         if (gameOverReason) {
-          gameOverReason.textContent = reasonText || 'ビリビリ棒に接触しました';
+          gameOverReason.textContent = reason || 'ビリビリ棒に接触しました';
         }
 
-        audio.playShock();
-        emitSparks(state.orbX, state.orbY, 32);
-        recorderCtrl.stopRecording(({ hasBrief, fileName }) => {
-          if (hasBrief && recorderCtrl.blobUrl) {
-            recorderCtrl.triggerAutoDownload(fileName || 'reaction.webm');
+        soundFX.playBuzzer();
+        spawnSparks(game.orbX, game.orbY, 34);
+
+        cameraRecorder.stopAndFinalize(({ elapsedMs, hasVideo }) => {
+          if (hasVideo && elapsedMs >= 1500) {
+            cameraRecorder.downloadClip();
           }
         });
 
-        if (viewportRoot) {
-          viewportRoot.classList.remove('shake-now');
-          void viewportRoot.offsetWidth;
-          viewportRoot.classList.add('shake-now');
+        if (appRoot) {
+          appRoot.classList.remove('shake-active');
+          void appRoot.offsetWidth;
+          appRoot.classList.add('shake-active');
         }
 
         if (gameOverOverlay) {
+          gameOverOverlay.style.display = 'flex';
           gameOverOverlay.classList.add('active');
         }
       }
 
-      function triggerPreGoalJumpscare() {
-        if (state.jumpscareTriggered || state.phase !== 'playing') return;
-        state.jumpscareTriggered = true;
-        state.phase = 'jumpscare';
-        state.dragging = false;
-        state.activePointerId = null;
+      function triggerPreGoalHorror() {
+        if (game.scareTriggered || game.state !== 'playing') return;
+        game.scareTriggered = true;
+        game.state = 'jumpscare';
 
-        audio.playHorrorJumpscare();
+        soundFX.playShriek();
+        if (appRoot) {
+          appRoot.classList.remove('shake-active');
+          void appRoot.offsetWidth;
+          appRoot.classList.add('shake-active');
+        }
         if (jumpscareOverlay) {
           jumpscareOverlay.classList.add('active');
         }
 
-        // Automatically stop front-camera reaction recording 5 seconds after horror screen appears
-        recorderCtrl.scheduleStopAfter(5000, true);
+        // Stop front-camera reaction recording 5 seconds after horror screen appears & auto-download
+        cameraRecorder.scheduleAutoStopAndDownload(5000);
 
-        if (state.jumpscareTimerId) {
-          clearTimeout(state.jumpscareTimerId);
+        if (game.scareHideTimerId !== null) {
+          clearTimeout(game.scareHideTimerId);
         }
 
-        // Brief ~1.4s scare right before the tighter 80%-100% stretch
-        state.jumpscareTimerId = setTimeout(() => {
+        // Keep horror overlay visible briefly (~1.3s) so player can finish the final 20%
+        game.scareHideTimerId = setTimeout(() => {
+          game.scareHideTimerId = null;
           if (jumpscareOverlay) {
             jumpscareOverlay.classList.remove('active');
           }
-          if (state.phase === 'jumpscare') {
-            state.phase = 'playing';
+          if (game.state === 'jumpscare') {
+            game.state = 'playing';
           }
-        }, 1400);
+        }, 1300);
       }
 
-      function triggerGoal() {
-        if (state.phase === 'cleared') return;
-        state.phase = 'cleared';
-        state.dragging = false;
-        state.activePointerId = null;
-        state.progress = 1;
+      function triggerGoalClear() {
+        if (game.state === 'cleared') return;
+        game.state = 'cleared';
+        game.isDragging = false;
+        game.pointerId = null;
+        game.progress = 1;
         updateHud(1);
 
+        if (game.scareHideTimerId !== null) {
+          clearTimeout(game.scareHideTimerId);
+          game.scareHideTimerId = null;
+        }
         if (jumpscareOverlay) {
           jumpscareOverlay.classList.remove('active');
         }
-        if (state.jumpscareTimerId) {
-          clearTimeout(state.jumpscareTimerId);
-          state.jumpscareTimerId = null;
-        }
 
-        audio.playGoal();
+        soundFX.playClearChime();
 
-        recorderCtrl.stopRecording(({ fileName }) => {
-          if (recorderCtrl.blobUrl) {
-            recorderCtrl.triggerAutoDownload(fileName || 'reaction.webm');
+        cameraRecorder.stopAndFinalize(({ hasVideo }) => {
+          if (hasVideo) {
+            cameraRecorder.downloadClip();
           }
           if (reactionVideo && noVideoNotice && downloadLink) {
-            if (recorderCtrl.blobUrl) {
-              reactionVideo.src = recorderCtrl.blobUrl;
+            if (cameraRecorder.blobUrl) {
+              reactionVideo.src = cameraRecorder.blobUrl;
               reactionVideo.style.display = 'block';
               noVideoNotice.style.display = 'none';
               downloadLink.style.display = 'inline-flex';
@@ -1179,162 +1189,173 @@
             }
           }
           if (clearModal) {
+            clearModal.style.display = 'flex';
             clearModal.classList.add('active');
           }
         });
       }
 
-      function applyOrbPosition(wx, wy) {
-        if (state.phase !== 'playing' || !state.pathPoints.length) return false;
+      function stepOrbTo(wx, wy) {
+        if ((game.state !== 'playing' && game.state !== 'jumpscare') || !game.pathPoints.length) {
+          return false;
+        }
 
-        const pts = state.pathPoints;
+        const pts = game.pathPoints;
         const startPt = pts[0];
         const goalPt = pts[pts.length - 1];
-        const nearest = closestWireInfo(wx, wy);
+        const wire = getClosestWireSegment(wx, wy);
 
         const distStart = Math.hypot(wx - startPt.x, wy - startPt.y);
         const distGoal = Math.hypot(wx - goalPt.x, wy - goalPt.y);
-        const inStartZone = distStart <= (startPt.radius || state.corridorRadius) * 1.65;
-        const inGoalZone = distGoal <= (goalPt.radius || state.corridorRadius) * 1.85;
+        const inStartSafeZone = distStart <= (startPt.radius || game.baseCorridorRadius) * 1.65;
+        const inGoalSafeZone = distGoal <= (goalPt.radius || game.baseCorridorRadius) * 1.85;
 
-        // Forgiveness margin (~1.8px inside the wire boundary) so grazing edges feels fair
         const forgivenessPx = 1.8;
-        const corridorLimit = Math.max(
+        const maxAllowedDist = Math.max(
           8,
-          (nearest.radius || state.corridorRadius) - state.orbRadius + forgivenessPx
+          (wire.radius || game.baseCorridorRadius) - game.orbRadius + forgivenessPx
         );
-        if (!inStartZone && !inGoalZone && nearest.dist > corridorLimit) {
-          state.orbX = wx;
-          state.orbY = wy;
+
+        if (!inStartSafeZone && !inGoalSafeZone && wire.dist > maxAllowedDist) {
+          game.orbX = wx;
+          game.orbY = wy;
           triggerGameOver('ビリビリ棒に接触しました');
           return false;
         }
 
-        state.orbX = wx;
-        state.orbY = wy;
+        game.orbX = wx;
+        game.orbY = wy;
 
-        const nextT = inGoalZone ? 1 : Math.max(state.progress, Math.min(1, nearest.t));
-        state.progress = nextT;
-        updateHud(nextT);
+        const nextProgress = inGoalSafeZone ? 1 : Math.max(game.progress, Math.min(1, wire.t));
+        game.progress = nextProgress;
+        updateHud(nextProgress);
 
-        // Comfortable scroll with lookahead so upcoming turns are easy to read
-        const lookahead = Math.min(130, state.viewH * 0.16);
-        const desiredCam = wy + lookahead - state.viewH * 0.45;
-        const maxCam = Math.max(0, state.worldHeight - state.viewH);
-        state.targetCameraY = Math.max(0, Math.min(maxCam, desiredCam));
+        const lookahead = Math.min(130, game.viewH * 0.16);
+        const desiredCam = wy + lookahead - game.viewH * 0.45;
+        const maxCam = Math.max(0, game.worldHeight - game.viewH);
+        game.targetCameraY = Math.max(0, Math.min(maxCam, desiredCam));
 
-        // Pre-goal horror jumpscare around ~80% progress
-        if (!state.jumpscareTriggered && nextT >= 0.80) {
-          triggerPreGoalJumpscare();
-          return false;
+        if (!game.scareTriggered && nextProgress >= 0.80) {
+          triggerPreGoalHorror();
         }
 
-        // Goal reached
-        if (inGoalZone || nextT >= 0.995) {
-          triggerGoal();
+        if (inGoalSafeZone || nextProgress >= 0.995) {
+          triggerGoalClear();
           return false;
         }
 
         return true;
       }
 
-      function moveOrbFromClientCoords(clientX, clientY) {
-        if (state.phase !== 'playing' || !state.pathPoints.length) return;
+      function applyDragMovement(clientX, clientY, isInitialTouch) {
+        if (game.state !== 'playing' && game.state !== 'jumpscare') return;
         const rect = canvas.getBoundingClientRect();
-        const scaleX = rect.width > 0 ? state.viewW / rect.width : 1;
-        const scaleY = rect.height > 0 ? state.viewH / rect.height : 1;
-        const screenX = (clientX - rect.left) * scaleX;
-        const screenY = (clientY - rect.top) * scaleY;
-        const worldX = screenX;
-        const worldY = screenY + state.cameraY;
+        const scaleX = rect.width > 0 ? game.viewW / rect.width : 1;
+        const scaleY = rect.height > 0 ? game.viewH / rect.height : 1;
 
-        const dx = worldX - state.orbX;
-        const dy = worldY - state.orbY;
-        const totalDist = Math.hypot(dx, dy);
-        const maxStep = Math.max(12, state.corridorRadius * 0.75);
+        const pointerWorldX = (clientX - rect.left) * scaleX;
+        const pointerWorldY = (clientY - rect.top) * scaleY + game.cameraY;
 
-        if (totalDist > maxStep) {
-          const steps = Math.ceil(totalDist / maxStep);
-          for (let i = 1; i <= steps; i++) {
-            const ix = state.orbX + (dx * i) / steps;
-            const iy = state.orbY + (dy * i) / steps;
-            if (!applyOrbPosition(ix, iy)) return;
+        let targetWorldX = game.orbX;
+        let targetWorldY = game.orbY;
+
+        if (isInitialTouch) {
+          // If touching close to the orb, snap smoothly; otherwise anchor delta drag so finger doesn't hide the orb
+          const distToOrb = Math.hypot(pointerWorldX - game.orbX, pointerWorldY - game.orbY);
+          if (distToOrb <= 54) {
+            targetWorldX = pointerWorldX;
+            targetWorldY = pointerWorldY;
           }
-          return;
+          game.lastClientX = clientX;
+          game.lastClientY = clientY;
+        } else {
+          const dxClient = (clientX - game.lastClientX) * scaleX;
+          const dyClient = (clientY - game.lastClientY) * scaleY;
+          game.lastClientX = clientX;
+          game.lastClientY = clientY;
+
+          // Blend relative finger delta with gentle attraction when finger is near orb
+          targetWorldX = game.orbX + dxClient;
+          targetWorldY = game.orbY + dyClient;
         }
 
-        applyOrbPosition(worldX, worldY);
+        const totalDx = targetWorldX - game.orbX;
+        const totalDy = targetWorldY - game.orbY;
+        const totalStepDist = Math.hypot(totalDx, totalDy);
+        const subStepSize = Math.max(10, game.baseCorridorRadius * 0.55);
+
+        if (totalStepDist > subStepSize) {
+          const count = Math.ceil(totalStepDist / subStepSize);
+          for (let i = 1; i <= count; i++) {
+            const nx = game.orbX + (totalDx * i) / count;
+            const ny = game.orbY + (totalDy * i) / count;
+            if (!stepOrbTo(nx, ny)) return;
+          }
+        } else if (totalStepDist > 0.05) {
+          stepOrbTo(targetWorldX, targetWorldY);
+        }
       }
 
       // =====================================================
-      // Pointer & Touch Controls
+      // Pointer & Touch Drag Controls
       // =====================================================
-      let controlsBound = false;
+      function bindCanvasControls() {
+        const hasPointer = typeof window.PointerEvent !== 'undefined';
 
-      function bindControls() {
-        if (controlsBound) return;
-        controlsBound = true;
-
-        const usePointerEvents = typeof window.PointerEvent !== 'undefined';
-
-        if (usePointerEvents) {
+        if (hasPointer) {
           canvas.addEventListener('pointerdown', (e) => {
-            if (state.phase !== 'playing') return;
+            if (game.state !== 'playing' && game.state !== 'jumpscare') return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             e.preventDefault();
-            state.dragging = true;
-            state.activePointerId = e.pointerId;
+            game.isDragging = true;
+            game.pointerId = e.pointerId;
             try {
               if (typeof canvas.setPointerCapture === 'function') {
                 canvas.setPointerCapture(e.pointerId);
               }
             } catch (_) {}
-            moveOrbFromClientCoords(e.clientX, e.clientY);
+            applyDragMovement(e.clientX, e.clientY, true);
           });
 
           canvas.addEventListener('pointermove', (e) => {
-            if (state.phase !== 'playing') return;
-            if (e.pointerType === 'touch' || e.pointerType === 'pen') {
-              if (state.dragging && (state.activePointerId === null || e.pointerId === state.activePointerId)) {
-                e.preventDefault();
-                moveOrbFromClientCoords(e.clientX, e.clientY);
-              }
-            } else if (state.dragging || state.activePointerId === null) {
-              moveOrbFromClientCoords(e.clientX, e.clientY);
-            }
+            if (game.state !== 'playing' && game.state !== 'jumpscare') return;
+            if (!game.isDragging) return;
+            if (game.pointerId !== null && e.pointerId !== game.pointerId) return;
+            e.preventDefault();
+            applyDragMovement(e.clientX, e.clientY, false);
           });
 
-          const endPointer = (e) => {
-            if (e && state.activePointerId !== null && e.pointerId !== undefined && e.pointerId !== state.activePointerId) {
+          const endPointerDrag = (e) => {
+            if (e && game.pointerId !== null && e.pointerId !== undefined && e.pointerId !== game.pointerId) {
               return;
             }
-            const releasedId = state.activePointerId;
-            state.dragging = false;
-            state.activePointerId = null;
-            if (releasedId !== null) {
+            const oldId = game.pointerId;
+            game.isDragging = false;
+            game.pointerId = null;
+            if (oldId !== null) {
               try {
                 if (typeof canvas.releasePointerCapture === 'function') {
-                  canvas.releasePointerCapture(releasedId);
+                  canvas.releasePointerCapture(oldId);
                 }
               } catch (_) {}
             }
           };
 
-          canvas.addEventListener('pointerup', endPointer);
-          canvas.addEventListener('pointercancel', endPointer);
-          window.addEventListener('pointerup', endPointer);
-          window.addEventListener('pointercancel', endPointer);
+          canvas.addEventListener('pointerup', endPointerDrag);
+          canvas.addEventListener('pointercancel', endPointerDrag);
+          window.addEventListener('pointerup', endPointerDrag);
+          window.addEventListener('pointercancel', endPointerDrag);
         }
 
-        // Dedicated touch listeners ensure mobile/iOS/Android touch dragging never stalls
+        // Touch Events fallback for mobile Safari / Android Chrome
         canvas.addEventListener(
           'touchstart',
           (e) => {
-            if (state.phase !== 'playing') return;
+            if (game.state !== 'playing' && game.state !== 'jumpscare') return;
             if (e.touches && e.touches.length > 0) {
               e.preventDefault();
-              state.dragging = true;
-              moveOrbFromClientCoords(e.touches[0].clientX, e.touches[0].clientY);
+              game.isDragging = true;
+              applyDragMovement(e.touches[0].clientX, e.touches[0].clientY, true);
             }
           },
           { passive: false }
@@ -1343,232 +1364,143 @@
         canvas.addEventListener(
           'touchmove',
           (e) => {
-            if (state.phase !== 'playing') return;
+            if (game.state !== 'playing' && game.state !== 'jumpscare') return;
             if (e.touches && e.touches.length > 0) {
               e.preventDefault();
-              state.dragging = true;
-              moveOrbFromClientCoords(e.touches[0].clientX, e.touches[0].clientY);
+              if (!game.isDragging) {
+                game.isDragging = true;
+                applyDragMovement(e.touches[0].clientX, e.touches[0].clientY, true);
+              } else {
+                applyDragMovement(e.touches[0].clientX, e.touches[0].clientY, false);
+              }
             }
           },
           { passive: false }
         );
 
-        const endTouch = () => {
-          state.dragging = false;
-          state.activePointerId = null;
+        const endTouchDrag = () => {
+          game.isDragging = false;
+          game.pointerId = null;
         };
 
-        canvas.addEventListener('touchend', endTouch, { passive: true });
-        canvas.addEventListener('touchcancel', endTouch, { passive: true });
-        window.addEventListener('touchend', endTouch, { passive: true });
-        window.addEventListener('touchcancel', endTouch, { passive: true });
+        canvas.addEventListener('touchend', endTouchDrag, { passive: true });
+        canvas.addEventListener('touchcancel', endTouchDrag, { passive: true });
+        window.addEventListener('touchend', endTouchDrag, { passive: true });
+        window.addEventListener('touchcancel', endTouchDrag, { passive: true });
       }
 
       // =====================================================
-      // Start, Retry & Animation Loop
+      // Immediate Start / Retry Flow & Animation Loop
       // =====================================================
-      function ensureLoop() {
-        if (state.rafId !== null) return;
-        state.lastTs = performance.now();
-        const frame = (now) => {
-          const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTs) / 1000));
-          state.lastTs = now;
+      function startAnimationLoop() {
+        if (game.rafId !== null) return;
+        game.lastFrameTs = performance.now();
+
+        const tick = (now) => {
+          const dt = Math.min(0.05, Math.max(0.001, (now - game.lastFrameTs) / 1000));
+          game.lastFrameTs = now;
           try {
-            updateWorld(dt);
-            drawScene();
+            updateSimulation(dt);
+            renderCanvas();
           } catch (_) {}
-          state.rafId = requestAnimationFrame(frame);
+          game.rafId = requestAnimationFrame(tick);
         };
-        state.rafId = requestAnimationFrame(frame);
+
+        game.rafId = requestAnimationFrame(tick);
       }
 
-      function resetRunState() {
-        if (state.jumpscareTimerId) {
-          clearTimeout(state.jumpscareTimerId);
-          state.jumpscareTimerId = null;
-        }
-        if (!state.pathPoints || state.pathPoints.length < 2) {
-          buildCourse();
-        }
-        const startPt = state.pathPoints[0];
-        state.orbX = startPt.x;
-        state.orbY = startPt.y;
-        state.cameraY = 0;
-        state.targetCameraY = 0;
-        state.progress = 0;
-        state.jumpscareTriggered = false;
-        state.sparks = [];
-        state.dragging = false;
-        state.activePointerId = null;
-        updateHud(0);
-      }
-
-      function beginCameraAndRecordingAsync() {
-        try {
-          recorderCtrl.requestStreamWithTimeout(3500).then((stream) => {
-            if (!stream) return;
-            if (state.phase === 'playing' || state.phase === 'jumpscare') {
-              try {
-                recorderCtrl.startRecording();
-              } catch (_) {}
-            }
-          }).catch(() => {});
-        } catch (_) {}
-      }
-
-      function startGame() {
-        try {
-          audio.ensure();
-        } catch (_) {}
-
+      function launchNewRun() {
+        // 1. Immediately hide all overlays and switch state to 'playing'
         if (startOverlay) {
           startOverlay.style.display = 'none';
           startOverlay.classList.remove('active');
         }
         if (gameOverOverlay) {
+          gameOverOverlay.style.display = 'none';
           gameOverOverlay.classList.remove('active');
         }
         if (clearModal) {
+          clearModal.style.display = 'none';
           clearModal.classList.remove('active');
         }
         if (jumpscareOverlay) {
           jumpscareOverlay.classList.remove('active');
         }
 
-        try {
-          resizeCanvas();
-        } catch (_) {}
-        resetRunState();
-        state.phase = 'playing';
-        ensureLoop();
+        if (game.scareHideTimerId !== null) {
+          clearTimeout(game.scareHideTimerId);
+          game.scareHideTimerId = null;
+        }
 
-        try {
-          if (recorderCtrl.stream && recorderCtrl.stream.active) {
-            recorderCtrl.startRecording();
-          } else {
-            beginCameraAndRecordingAsync();
-          }
-        } catch (_) {}
+        // 2. Rebuild / reset course, orb, camera, and progress
+        resizeCanvas();
+        if (game.pathPoints.length > 0) {
+          game.orbX = game.pathPoints[0].x;
+          game.orbY = game.pathPoints[0].y;
+        }
+        game.cameraY = 0;
+        game.targetCameraY = 0;
+        game.progress = 0;
+        game.scareTriggered = false;
+        game.sparks = [];
+        game.isDragging = false;
+        game.pointerId = null;
+        updateHud(0);
+
+        game.state = 'playing';
+        startAnimationLoop();
+
+        // 3. Non-blocking audio unlock & silent front-camera recording
+        soundFX.unlock();
+        cameraRecorder.initAndStartAsync();
       }
 
-      function retryGame() {
-        try {
-          audio.ensure();
-        } catch (_) {}
-
-        if (gameOverOverlay) {
-          gameOverOverlay.classList.remove('active');
-        }
-        if (clearModal) {
-          clearModal.classList.remove('active');
-        }
-        if (jumpscareOverlay) {
-          jumpscareOverlay.classList.remove('active');
-        }
-
-        resetRunState();
-        state.phase = 'playing';
-        ensureLoop();
-
-        try {
-          if (recorderCtrl.stream && recorderCtrl.stream.active) {
-            recorderCtrl.startRecording();
-          } else {
-            beginCameraAndRecordingAsync();
-          }
-        } catch (_) {}
-      }
-
-      let actionButtonsBound = false;
-      function bindActionButtons() {
-        if (actionButtonsBound) return;
-        actionButtonsBound = true;
-
-        const wireStartTrigger = (btn) => {
-          if (!btn) return;
-          btn.style.pointerEvents = 'auto';
-          btn.style.touchAction = 'manipulation';
-          let firedRecently = false;
-          const triggerOnce = (e) => {
-            if (e) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
-            if (firedRecently) return;
-            firedRecently = true;
-            setTimeout(() => {
-              firedRecently = false;
-            }, 250);
-            startGame();
-          };
-          btn.addEventListener('click', triggerOnce);
-          btn.addEventListener('touchend', triggerOnce, { passive: false });
-        };
-
-        wireStartTrigger(startBtn);
-
-        if (retryBtn) {
-          retryBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            retryGame();
-          });
-        }
-
-        if (replayBtn) {
-          replayBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            startGame();
-          });
-        }
-      }
+      bindButtonOnce(startBtn, launchNewRun);
+      bindButtonOnce(retryBtn, launchNewRun);
+      bindButtonOnce(modalRetryBtn, launchNewRun);
 
       // =====================================================
-      // Update & Canvas Renderer
+      // Simulation & Canvas Rendering
       // =====================================================
-      function updateWorld(dt) {
-        state.time += dt;
-
-        // Gentle, steady camera tracking with slight passive lookahead during active play
-        if (state.phase === 'playing' || state.phase === 'jumpscare') {
-          const maxCam = Math.max(0, state.worldHeight - state.viewH);
-          const lookahead = Math.min(130, state.viewH * 0.16);
-          const orbCam = Math.max(0, Math.min(maxCam, state.orbY + lookahead - state.viewH * 0.45));
-          const passiveDrift = Math.min(maxCam, state.cameraY + 28 * dt);
-          state.targetCameraY = Math.max(orbCam, Math.min(maxCam, Math.max(state.targetCameraY, passiveDrift)));
+      function updateSimulation(dt) {
+        if (game.state === 'playing' || game.state === 'jumpscare') {
+          const maxCam = Math.max(0, game.worldHeight - game.viewH);
+          const lookahead = Math.min(130, game.viewH * 0.16);
+          const orbTargetCam = Math.max(0, Math.min(maxCam, game.orbY + lookahead - game.viewH * 0.45));
+          const autoScrollCam = Math.min(maxCam, game.cameraY + 28 * dt);
+          game.targetCameraY = Math.max(orbTargetCam, Math.min(maxCam, Math.max(game.targetCameraY, autoScrollCam)));
         }
 
-        const lerpRate = 1 - Math.exp(-6.2 * dt);
-        state.cameraY += (state.targetCameraY - state.cameraY) * lerpRate;
+        const smoothFactor = 1 - Math.exp(-6.5 * dt);
+        game.cameraY += (game.targetCameraY - game.cameraY) * smoothFactor;
       }
 
-      function drawScene() {
-        const w = state.viewW;
-        const h = state.viewH;
-        const camY = state.cameraY;
+      function renderCanvas() {
+        const w = game.viewW;
+        const h = game.viewH;
+        const camY = game.cameraY;
 
         ctx.clearRect(0, 0, w, h);
 
         // Subtle scrolling background grid
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
         ctx.lineWidth = 1;
-        const gridStep = 48;
-        const offsetY = -(((camY % gridStep) + gridStep) % gridStep);
-        for (let gx = 0; gx <= w; gx += gridStep) {
+        const gridSize = 48;
+        const offsetY = -(((camY % gridSize) + gridSize) % gridSize);
+        for (let gx = 0; gx <= w; gx += gridSize) {
           ctx.beginPath();
           ctx.moveTo(gx, 0);
           ctx.lineTo(gx, h);
           ctx.stroke();
         }
-        for (let gy = offsetY; gy <= h; gy += gridStep) {
+        for (let gy = offsetY; gy <= h; gy += gridSize) {
           ctx.beginPath();
           ctx.moveTo(0, gy);
           ctx.lineTo(w, gy);
           ctx.stroke();
         }
 
-        const pts = state.pathPoints;
+        const pts = game.pathPoints;
         if (!pts || pts.length < 2) return;
 
         ctx.save();
@@ -1576,21 +1508,21 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Draw corridor outer hazard aura & inner safe channel
+        // Corridor outer electric aura and dark safe channel
         for (let i = 0; i < pts.length - 1; i++) {
           const p1 = pts[i];
           const p2 = pts[i + 1];
-          if (p2.y < camY - 80 || p1.y > camY + h + 80) continue;
+          if (p2.y < camY - 90 || p1.y > camY + h + 90) continue;
 
-          const r = p1.radius || state.corridorRadius;
+          const r = p1.radius || game.baseCorridorRadius;
           const t = p1.t;
-          const auraAlpha = t < 0.28 ? 0.12 : t < 0.62 ? 0.22 : 0.36;
+          const auraAlpha = t < 0.35 ? 0.12 : t < 0.80 ? 0.24 : 0.42;
 
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
           ctx.strokeStyle = `rgba(239, 68, 68, ${auraAlpha})`;
-          ctx.lineWidth = r * 2 + (t < 0.28 ? 6 : 12);
+          ctx.lineWidth = r * 2 + (t >= 0.80 ? 14 : 8);
           ctx.stroke();
 
           ctx.beginPath();
@@ -1601,9 +1533,9 @@
           ctx.stroke();
         }
 
-        // Left & right buzz-wire boundaries along the corridor
-        const leftEdge = [];
-        const rightEdge = [];
+        // Left & right glowing buzz-wire walls
+        const leftWall = [];
+        const rightWall = [];
         for (let i = 0; i < pts.length; i++) {
           const cur = pts[i];
           const prev = pts[Math.max(0, i - 1)];
@@ -1613,33 +1545,35 @@
           const len = Math.hypot(tx, ty) || 1;
           const nx = -ty / len;
           const ny = tx / len;
-          const r = cur.radius || state.corridorRadius;
+          const r = cur.radius || game.baseCorridorRadius;
 
-          leftEdge.push({ x: cur.x + nx * r, y: cur.y + ny * r });
-          rightEdge.push({ x: cur.x - nx * r, y: cur.y - ny * r });
+          leftWall.push({ x: cur.x + nx * r, y: cur.y + ny * r });
+          rightWall.push({ x: cur.x - nx * r, y: cur.y - ny * r });
         }
+
+        const wallStroke = game.progress >= 0.80 ? 'rgba(248, 113, 113, 0.92)' : 'rgba(56, 189, 248, 0.78)';
 
         ctx.beginPath();
-        ctx.moveTo(leftEdge[0].x, leftEdge[0].y);
-        for (let i = 1; i < leftEdge.length; i++) {
-          ctx.lineTo(leftEdge[i].x, leftEdge[i].y);
+        ctx.moveTo(leftWall[0].x, leftWall[0].y);
+        for (let i = 1; i < leftWall.length; i++) {
+          ctx.lineTo(leftWall[i].x, leftWall[i].y);
         }
-        ctx.strokeStyle = state.progress >= 0.62 ? 'rgba(248, 113, 113, 0.85)' : 'rgba(56, 189, 248, 0.72)';
+        ctx.strokeStyle = wallStroke;
         ctx.lineWidth = 3;
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(rightEdge[0].x, rightEdge[0].y);
-        for (let i = 1; i < rightEdge.length; i++) {
-          ctx.lineTo(rightEdge[i].x, rightEdge[i].y);
+        ctx.moveTo(rightWall[0].x, rightWall[0].y);
+        for (let i = 1; i < rightWall.length; i++) {
+          ctx.lineTo(rightWall[i].x, rightWall[i].y);
         }
-        ctx.strokeStyle = state.progress >= 0.62 ? 'rgba(248, 113, 113, 0.85)' : 'rgba(56, 189, 248, 0.72)';
+        ctx.strokeStyle = wallStroke;
         ctx.lineWidth = 3;
         ctx.stroke();
 
-        // Start marker
+        // Start Circle
         const startPt = pts[0];
-        const startR = startPt.radius || state.corridorRadius;
+        const startR = startPt.radius || game.baseCorridorRadius;
         ctx.beginPath();
         ctx.arc(startPt.x, startPt.y, startR + 5, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(34, 211, 238, 0.18)';
@@ -1648,12 +1582,12 @@
         ctx.strokeStyle = '#22d3ee';
         ctx.stroke();
 
-        // Goal marker
+        // Goal Circle
         const goalPt = pts[pts.length - 1];
-        const goalR = goalPt.radius || state.corridorRadius;
+        const goalR = goalPt.radius || game.baseCorridorRadius;
         ctx.beginPath();
         ctx.arc(goalPt.x, goalPt.y, goalR + 9, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#10b981';
@@ -1665,40 +1599,40 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('GOAL', goalPt.x, goalPt.y);
 
-        // Player glowing orb
-        const orbColor = state.progress >= 0.75 ? '#f87171' : '#22d3ee';
-        const orbGlow = ctx.createRadialGradient(
-          state.orbX,
-          state.orbY,
+        // Glowing Player Orb
+        const orbMainColor = game.progress >= 0.80 ? '#f87171' : '#22d3ee';
+        const orbHalo = ctx.createRadialGradient(
+          game.orbX,
+          game.orbY,
           2,
-          state.orbX,
-          state.orbY,
-          state.orbRadius * 2.7
+          game.orbX,
+          game.orbY,
+          game.orbRadius * 2.8
         );
-        orbGlow.addColorStop(0, '#ffffff');
-        orbGlow.addColorStop(0.45, orbColor);
-        orbGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
-        ctx.fillStyle = orbGlow;
+        orbHalo.addColorStop(0, '#ffffff');
+        orbHalo.addColorStop(0.45, orbMainColor);
+        orbHalo.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = orbHalo;
         ctx.beginPath();
-        ctx.arc(state.orbX, state.orbY, state.orbRadius * 2.7, 0, Math.PI * 2);
+        ctx.arc(game.orbX, game.orbY, game.orbRadius * 2.8, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(state.orbX, state.orbY, state.orbRadius, 0, Math.PI * 2);
-        ctx.fillStyle = orbColor;
+        ctx.arc(game.orbX, game.orbY, game.orbRadius, 0, Math.PI * 2);
+        ctx.fillStyle = orbMainColor;
         ctx.fill();
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
 
-        // Sparks on collision
-        for (let i = state.sparks.length - 1; i >= 0; i--) {
-          const sp = state.sparks[i];
+        // Electric Spark Particles on Wall Hit
+        for (let i = game.sparks.length - 1; i >= 0; i--) {
+          const sp = game.sparks[i];
           sp.x += sp.vx;
           sp.y += sp.vy;
           sp.life -= sp.decay;
           if (sp.life <= 0) {
-            state.sparks.splice(i, 1);
+            game.sparks.splice(i, 1);
             continue;
           }
           ctx.globalAlpha = Math.max(0, sp.life);
@@ -1713,21 +1647,16 @@
       }
 
       // =====================================================
-      // Initialization & Cleanup
+      // Boot & Cleanup
       // =====================================================
-      bindActionButtons();
-      bindControls();
+      bindCanvasControls();
       window.addEventListener('resize', resizeCanvas);
       window.addEventListener('pagehide', () => {
-        recorderCtrl.releaseAllTracks();
+        cameraRecorder.cleanupAll();
       });
 
-      if (startOverlay) {
-        startOverlay.style.display = '';
-        startOverlay.classList.add('active');
-      }
       resizeCanvas();
-      ensureLoop();
+      startAnimationLoop();
     })();
   </script>
 </body>
