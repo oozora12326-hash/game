@@ -62,13 +62,13 @@
     .game-list {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
     .game-card {
       display: flex;
       align-items: center;
       gap: 16px;
-      padding: 18px 20px;
+      padding: 16px 18px;
       border-radius: 18px;
       text-decoration: none;
       color: #ffffff;
@@ -98,14 +98,20 @@
     .game-card.rta {
       border-left: 6px solid #06b6d4;
     }
+    .game-card.bass {
+      border-left: 6px solid #84cc16;
+    }
+    .game-card.basketball {
+      border-left: 6px solid #f97316;
+    }
     .badge {
-      width: 54px;
-      height: 54px;
+      width: 52px;
+      height: 52px;
       border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.7rem;
+      font-size: 1.65rem;
       flex-shrink: 0;
     }
     .pinball .badge {
@@ -126,18 +132,24 @@
     .rta .badge {
       background: linear-gradient(135deg, #06b6d4, #0891b2);
     }
+    .bass .badge {
+      background: linear-gradient(135deg, #84cc16, #4d7c0f);
+    }
+    .basketball .badge {
+      background: linear-gradient(135deg, #f97316, #c2410c);
+    }
     .info {
       flex: 1;
     }
     .info h2 {
-      margin: 0 0 4px;
-      font-size: 1.12rem;
+      margin: 0 0 3px;
+      font-size: 1.08rem;
     }
     .info p {
       margin: 0;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: #cbd5e1;
-      line-height: 1.4;
+      line-height: 1.35;
     }
     .arrow {
       font-size: 1.2rem;
@@ -205,6 +217,24 @@
         <div class="info">
           <h2>動体視力RTA</h2>
           <p>一瞬の数字やターゲットを最速で見極めろ！</p>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+
+      <a href="./バス.html" class="game-card bass">
+        <div class="badge">🎣</div>
+        <div class="info">
+          <h2>バス釣り</h2>
+          <p>キャストしてアタリを逃さずデカバスを釣り上げろ！</p>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+
+      <a href="./バスケ.html" class="game-card basketball">
+        <div class="badge">🏀</div>
+        <div class="info">
+          <h2>バスケ</h2>
+          <p>角度とパワーを合わせてリングにシュート！</p>
         </div>
         <div class="arrow">›</div>
       </a>
