@@ -1,0 +1,1561 @@
+<!-- ... existing code ... -->
+    /* キャンバスがコンテナいっぱいに広がるように設定 */
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 220px;
+    }
+
+    /* フィードバックポップアップアニメーション */
+<!-- ... existing code ... -->
+    <!-- メインゲームコンテナ -->
+    <div id="app-root" class="relative w-full h-full flex flex-col justify-between overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-amber-950/30">
+
+      <!-- 物理・描画キャンバス（最背面・常にフルサイズ表示） -->
+      <canvas id="game-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
+
+      <!-- 上部HUD（スコア・ストリーク・モード・残り/タイマー） -->
+      <header class="relative z-10 w-full px-3 pt-2.5 sm:px-6 sm:pt-3.5 flex flex-col gap-1.5 pointer-events-none">
+<!-- ... existing code ... -->
+            <span>振加速度: <b id="dbg-accel" class="text-amber-300">0.0</b></span>
+            <span>傾きγ/β: <b id="dbg-tilt" class="text-sky-300">0° / 0°</b></span>
+            <span id="dbg-shake-status" class="text-slate-400">待機中</span>
+          </div>
+        </div>
+
+        <!-- 振り専用センサー案内＆PC検証用センサーテスト -->
+        <div class="w-full max-w-md bg-slate-900/80 backdrop-blur-sm border border-amber-400/25 rounded-xl px-3 py-2 text-[11px] sm:text-xs text-slate-200 leading-snug pointer-events-auto flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-amber-300">スマホ振り専用:</span>
+            振ると選手がシュートモーションを開始し、手首のスナップでボールを放ちます！
+          </div>
+          <button
+            id="btn-sim-shake"
+            type="button"
+            class="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/15 text-amber-300 font-bold text-[10px] cursor-pointer transition"
+            title="センサー未搭載PC等での振り動作シミュレーション"
+          >
+            振りテスト
+          </button>
+        </div>
+      </footer>
+
+      <!-- ゲーム終了オーバーレイモーダル -->
+<!-- ... existing code ... -->
+    // -----------------------------
+    // 2. ゲーム状態とシビア設定定数（正面ゴール＆三人称コート＆選手シュートモーション）
+    // -----------------------------
+    const sound = new SoundEngine();
+    const BEST_KEY = 'severe_bball_best_v3';
+
+    /**
+     * パワー正規化スケール（0.0 〜 1.0）におけるシビアなスイートスポット定義
+     * - 適正中心は 0.70 (70%)
+     * - JUST判定は ±0.032（幅わずか 6.4%）
+     * - 左右ズレ（aimNorm: -1.0 〜 +1.0）の許容範囲は ±0.22 程度
+     */
+    const POWER_CONFIG = {
+      sweetCenter: 0.70,
+      justHalfWidth: 0.032,
+      nearHalfWidth: 0.075,
+      aimDeadzone: 0.035,
+      aimGoodLimit: 0.22,
+      minPower: 0.08,
+      maxPower: 1.0
+    };
+
+    /**
+     * スプリングメッシュ型ネット（正面リング下部に吊り下げられた多点メッシュ）
+     */
+    function createNetMesh(rimCenterX, rimY, rimRadiusX) {
+      const rows = 5;
+      const cols = 8;
+      const nodes = [];
+      const netDepthY = rimRadiusX * 1.18;
+
+      for (let r = 0; r <= rows; r++) {
+        const rowNodes = [];
+        const v = r / rows;
+        const radiusScale = 1 - v * 0.25;
+        const yBase = rimY + v * netDepthY;
+        for (let c = 0; c < cols; c++) {
+          const theta = (c / cols) * Math.PI * 2;
+          const rx = rimRadiusX * radiusScale;
+          const ry = rimRadiusX * 0.28 * radiusScale;
+          const x = rimCenterX + Math.cos(theta) * rx;
+          const y = yBase + Math.sin(theta) * ry * (1 - v * 0.4);
+          rowNodes.push({
+            x,
+            y,
+            restX: x,
+            restY: y,
+            vx: 0,
+            vy: 0,
+            pinned: r === 0
+          });
+        }
+        nodes.push(rowNodes);
+      }
+      return { rows, cols, nodes, netDepthY };
+    }
+
+    const state = {
+      mode: '10balls', // '10balls' | '30sec' | 'moving' | 'endless'
+      score: 0,
+      streak: 0,
+      best: Number(localStorage.getItem(BEST_KEY) || 0),
+      ballsLeft: 10,
+      totalShots: 0,
+      madeShots: 0,
+      timeLeft: 30.0,
+      isGameOver: false,
+      sensorEnabled: false,
+      lastShakeTime: 0,
+      currentAccelMag: 0,
+      tiltGamma: 0, // 左右傾き（deg）
+      tiltBeta: 0,  // 前後傾き（deg）
+      aimOffsetX: 0,
+      aimNorm: 0,
+      keyAimDir: 0,
+      currentPowerPreview: 0,
+      lastShotPower: 0,
+      lastShotAimNorm: 0,
+      // 三人称視点のバスケ選手シュートモーション状態
+      // phase: 'idle' | 'windup' | 'release' | 'follow'
+      player: {
+        phase: 'idle',
+        phaseTime: 0,
+        releaseDuration: 0.24, // 振り検出〜ボールリリースまでのモーション時間
+        followDuration: 0.42,  // リリース後〜着地・フォロースルー時間
+        pendingPower: 0.70,
+        pendingAimNorm: 0,
+        hasReleasedBall: false,
+        crouchAmount: 0,       // 0..1 膝・腰の沈み込み
+        jumpHeight: 0,         // ジャンプ浮き上がり量（px）
+        armExtension: 0,       // 0..1 シュート腕の伸ばし具合
+        wristSnap: 0,          // 手首スナップ角度
+        bodyLeanX: 0           // 左右エイムに応じた体幹の傾き
+      },
+      // 正面ゴール座標（2.5D奥行き z: 0=手前選手位置, 1.0=ゴールリング平面）
+      hoop: {
+        x: 0,
+        baseX: 0,
+        y: 0,
+        baseY: 0,
+        rimRadiusX: 46,
+        rimRadiusY: 12,
+        rimThickness: 6,
+        boardWidth: 138,
+        boardHeight: 88,
+        boardOffsetY: -54,
+        movePhase: 0,
+        net: null,
+        swishFlash: 0,
+        rimShake: 0
+      },
+      // ボール状態（x, yは画面座標, zは奥行き 0.0〜1.35）
+      ball: {
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        baseRadius: 22,
+        radius: 22,
+        rotation: 0,
+        vRot: 0,
+        inFlight: false,
+        scoredThisShot: false,
+        passedTopPlane: false,
+        passedThroughRim: false,
+        hitRim: false,
+        hitBoard: false,
+        trail: [],
+        settledTimer: 0
+      },
+      particles: []
+    };
+
+    // DOM要素参照
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const appRoot = document.getElementById('app-root');
+    const hudScore = document.getElementById('hud-score');
+    const hudStreak = document.getElementById('hud-streak');
+    const hudBest = document.getElementById('hud-best');
+    const hudStatusLabel = document.getElementById('hud-status-label');
+    const hudStatusValue = document.getElementById('hud-status-value');
+    const powerReadout = document.getElementById('power-readout');
+    const powerNeedle = document.getElementById('power-needle');
+    const sweetSpotMarker = document.getElementById('sweet-spot-marker');
+    const aimReadout = document.getElementById('aim-readout');
+    const aimNeedle = document.getElementById('aim-needle');
+    const dbgAccel = document.getElementById('dbg-accel');
+    const dbgTilt = document.getElementById('dbg-tilt');
+    const dbgShakeStatus = document.getElementById('dbg-shake-status');
+    const feedbackLayer = document.getElementById('feedback-layer');
+    const statusBanner = document.getElementById('status-banner');
+    const btnSensor = document.getElementById('btn-sensor');
+    const sensorBtnText = document.getElementById('sensor-btn-text');
+    const btnSimShake = document.getElementById('btn-sim-shake');
+    const btnSound = document.getElementById('btn-sound');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+    const btnRestart = document.getElementById('btn-restart');
+    const gameoverModal = document.getElementById('gameover-modal');
+    const modalModeLabel = document.getElementById('modal-mode-label');
+    const modalScore = document.getElementById('modal-score');
+    const modalBest = document.getElementById('modal-best');
+    const modalAccuracy = document.getElementById('modal-accuracy');
+    const btnPlayAgain = document.getElementById('btn-play-again');
+    const modeButtons = document.querySelectorAll('.mode-btn');
+
+    // -----------------------------
+    // 3. UI 同期・バナー・フィードバック演出
+    // -----------------------------
+    function showBanner(msg, tone = 'info') {
+      statusBanner.textContent = msg;
+      statusBanner.classList.remove('hidden', 'text-emerald-300', 'text-amber-300', 'text-rose-300', 'text-slate-300');
+      const colorClass =
+        tone === 'success' ? 'text-emerald-300' :
+        tone === 'warn' ? 'text-amber-300' :
+        tone === 'error' ? 'text-rose-300' : 'text-slate-300';
+      statusBanner.classList.add(colorClass);
+    }
+
+    function updateHUD() {
+      hudScore.textContent = state.score;
+      hudStreak.textContent = state.streak;
+      hudBest.textContent = state.best;
+
+      if (state.mode === '30sec') {
+        hudStatusLabel.textContent = 'Time Left';
+        hudStatusValue.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
+      } else if (state.mode === 'endless') {
+        hudStatusLabel.textContent = 'Mode';
+        hudStatusValue.textContent = '∞';
+      } else {
+        hudStatusLabel.textContent = 'Balls Left';
+        hudStatusValue.textContent = Math.max(0, state.ballsLeft);
+      }
+
+      const pct = Math.max(0, Math.min(100, state.currentPowerPreview * 100));
+      powerReadout.textContent = `${pct.toFixed(1)}%`;
+      powerNeedle.style.width = `${pct}%`;
+
+      const sweetLeftPct = (POWER_CONFIG.sweetCenter - POWER_CONFIG.justHalfWidth) * 100;
+      const sweetWidthPct = POWER_CONFIG.justHalfWidth * 2 * 100;
+      sweetSpotMarker.style.left = `${sweetLeftPct}%`;
+      sweetSpotMarker.style.width = `${sweetWidthPct}%`;
+
+      const clampedAim = Math.max(-1, Math.min(1, state.aimNorm));
+      const aimPct = 50 + clampedAim * 46;
+      aimNeedle.style.left = `${aimPct}%`;
+
+      const pxDiff = Math.round(state.aimOffsetX);
+      if (Math.abs(clampedAim) <= POWER_CONFIG.aimDeadzone) {
+        aimReadout.textContent = `CENTER (${pxDiff >= 0 ? '+' : ''}${pxDiff}px)`;
+        aimReadout.className = 'font-mono text-emerald-300 tabular-nums';
+      } else if (clampedAim < 0) {
+        aimReadout.textContent = `← 左ズレ ${Math.abs(pxDiff)}px`;
+        aimReadout.className = 'font-mono text-sky-300 tabular-nums';
+      } else {
+        aimReadout.textContent = `右ズレ ${Math.abs(pxDiff)}px →`;
+        aimReadout.className = 'font-mono text-amber-300 tabular-nums';
+      }
+
+      dbgAccel.textContent = `${state.currentAccelMag.toFixed(1)} m/s²`;
+      dbgTilt.textContent = `${Math.round(state.tiltGamma)}° / ${Math.round(state.tiltBeta)}°`;
+    }
+
+    function spawnFeedback(text, subText = '', colorType = 'neutral', xRatio = 0.5, yRatio = 0.42) {
+      const el = document.createElement('div');
+      const colorMap = {
+        just: 'text-emerald-300 drop-shadow-[0_4px_18px_rgba(52,211,153,0.85)]',
+        weak: 'text-sky-300 drop-shadow-[0_4px_16px_rgba(56,189,248,0.75)]',
+        strong: 'text-rose-400 drop-shadow-[0_4px_16px_rgba(251,113,133,0.75)]',
+        neutral: 'text-amber-200 drop-shadow-[0_4px_14px_rgba(251,191,36,0.65)]'
+      };
+      el.className = `feedback-anim absolute text-center whitespace-nowrap ${colorMap[colorType] || colorMap.neutral}`;
+      el.style.left = `${Math.min(82, Math.max(18, xRatio * 100))}%`;
+      el.style.top = `${Math.min(72, Math.max(22, yRatio * 100))}%`;
+
+      el.innerHTML = `
+        <div class="text-2xl sm:text-4xl font-black tracking-tight">${text}</div>
+        ${subText ? `<div class="text-xs sm:text-sm font-bold opacity-95 mt-0.5">${subText}</div>` : ''}
+      `;
+      feedbackLayer.appendChild(el);
+
+      setTimeout(() => {
+        el.remove();
+      }, 1200);
+    }
+
+    function triggerCourtShake() {
+      appRoot.classList.remove('shake-active');
+      void appRoot.offsetWidth;
+      appRoot.classList.add('shake-active');
+    }
+
+    function spawnParticles(x, y, count = 18, palette = ['#fbbf24', '#34d399', '#fb7185', '#38bdf8']) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 110 + Math.random() * 240;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          radius: 3 + Math.random() * 4.5,
+          color: palette[i % palette.length],
+          alpha: 1,
+          life: 0.55 + Math.random() * 0.35
+        });
+      }
+    }
+
+    // -----------------------------
+    // 4. レイアウト計算＆ボール/選手リセット
+    // -----------------------------
+    function getPlayerAnchor(w = canvas.clientWidth, h = canvas.clientHeight) {
+      const safeW = Math.max(320, w);
+      const safeH = Math.max(420, h);
+      const x = safeW * 0.5 + state.aimOffsetX * 0.65;
+      // 画面下部のHUDと重なりすぎず、三人称視点で全身が見える位置に配置
+      const y = Math.min(safeH - 135, Math.max(safeH * 0.68, 280));
+      return { x, y };
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(320, rect.width || window.innerWidth || 390);
+      const h = Math.max(420, rect.height || window.innerHeight || 720);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 正面ゴール配置：コート奥上部に確実に表示
+      const isCompact = w < 640;
+      state.hoop.rimRadiusX = isCompact ? 42 : 52;
+      state.hoop.rimRadiusY = isCompact ? 11 : 14;
+      state.hoop.boardWidth = isCompact ? 124 : 154;
+      state.hoop.boardHeight = isCompact ? 76 : 94;
+      state.hoop.boardOffsetY = isCompact ? -48 : -58;
+      state.hoop.baseX = w * 0.5;
+      state.hoop.baseY = Math.max(150, Math.min(h * 0.29, 255));
+      state.hoop.x = state.hoop.baseX;
+      state.hoop.y = state.hoop.baseY;
+      state.hoop.net = createNetMesh(state.hoop.x, state.hoop.y, state.hoop.rimRadiusX);
+
+      // 手前ボールサイズと初期位置（選手の手元付近）
+      state.ball.baseRadius = isCompact ? 20 : 24;
+      if (!state.ball.inFlight && state.player.phase === 'idle') {
+        resetBallPosition(w, h);
+      }
+    }
+
+    function resetBallPosition(w = canvas.clientWidth, h = canvas.clientHeight) {
+      const anchor = getPlayerAnchor(w, h);
+      state.ball.x = anchor.x + 12;
+      state.ball.y = anchor.y - 54;
+      state.ball.z = 0.0;
+      state.ball.vx = 0;
+      state.ball.vy = 0;
+      state.ball.vz = 0;
+      state.ball.radius = state.ball.baseRadius;
+      state.ball.rotation = 0;
+      state.ball.vRot = 0;
+      state.ball.inFlight = false;
+      state.ball.scoredThisShot = false;
+      state.ball.passedTopPlane = false;
+      state.ball.passedThroughRim = false;
+      state.ball.hitRim = false;
+      state.ball.hitBoard = false;
+      state.ball.trail = [];
+      state.ball.settledTimer = 0;
+    }
+
+    function resetPlayerMotion() {
+      state.player.phase = 'idle';
+      state.player.phaseTime = 0;
+      state.player.hasReleasedBall = false;
+      state.player.crouchAmount = 0;
+      state.player.jumpHeight = 0;
+      state.player.armExtension = 0;
+      state.player.wristSnap = 0;
+    }
+
+    // -----------------------------
+    // 5. 振り検出後のシュートモーション開始＆2.5D弾道放出
+    // -----------------------------
+    /**
+     * スマホを振ったときに呼ばれるエントリポイント。
+     * まず三人称のバスケ選手がシュートモーション（タメ→ジャンプ＆腕伸ばし→手首スナップ）を開始し、
+     * リリースタイミングでボールをゴールへ向かって放つ。
+     */
+    function triggerShakeShoot(rawPower, aimNormInput = state.aimNorm) {
+      if (state.ball.inFlight || state.player.phase !== 'idle' || state.isGameOver) return;
+
+      const power = Math.max(POWER_CONFIG.minPower, Math.min(POWER_CONFIG.maxPower, rawPower));
+      const aimNorm = Math.max(-1.0, Math.min(1.0, aimNormInput));
+
+      state.player.phase = 'release';
+      state.player.phaseTime = 0;
+      state.player.hasReleasedBall = false;
+      state.player.pendingPower = power;
+      state.player.pendingAimNorm = aimNorm;
+      state.currentPowerPreview = power;
+
+      sound.playThrow(power);
+      updateHUD();
+    }
+
+    function releaseBallFromMotion(rawPower, aimNormInput, releasePos) {
+      if (state.ball.inFlight || state.isGameOver) return;
+
+      const power = Math.max(POWER_CONFIG.minPower, Math.min(POWER_CONFIG.maxPower, rawPower));
+      const aimNorm = Math.max(-1.0, Math.min(1.0, aimNormInput));
+
+      state.lastShotPower = power;
+      state.lastShotAimNorm = aimNorm;
+      state.totalShots += 1;
+
+      const w = Math.max(320, canvas.clientWidth);
+      const gScreen = 1080;
+
+      // 選手のリリース手元位置から弾道スタート
+      state.ball.x = releasePos ? releasePos.x : state.ball.x;
+      state.ball.y = releasePos ? releasePos.y : state.ball.y;
+      state.ball.z = 0.05;
+
+      const hoopX = state.hoop.x;
+      const hoopY = state.hoop.y;
+
+      // 左右ズレをゴール平面上の横方向オフセット（px）へ変換
+      const lateralDeviationPx = aimNorm * (state.hoop.rimRadiusX * 1.45);
+      const targetX = hoopX + lateralDeviationPx;
+
+      // 飛行時間 T（奥行き z: 0.05 -> 1.0 に到達する基準時間）
+      const flightTime = 0.78;
+      const vzBase = 0.95 / flightTime;
+
+      // ちょうど z = 1.0 でリング高さ hoopY に届く基準初速度 vyBase
+      const vyBase = (hoopY - state.ball.y - 0.5 * gScreen * flightTime * flightTime) / flightTime;
+
+      const delta = power - POWER_CONFIG.sweetCenter;
+      const liftScale = 1.0 + delta * 0.54;
+
+      state.ball.vx = ((targetX - state.ball.x) / flightTime) * (1.0 + delta * 0.16);
+      state.ball.vy = vyBase * liftScale;
+      state.ball.vz = vzBase * (1.0 + delta * 0.25);
+      state.ball.vRot = (state.ball.vx >= 0 ? 1 : -1) * (6 + power * 7) + aimNorm * 4;
+      state.ball.inFlight = true;
+      state.ball.scoredThisShot = false;
+      state.ball.passedTopPlane = false;
+      state.ball.passedThroughRim = false;
+      state.ball.hitRim = false;
+      state.ball.hitBoard = false;
+      state.ball.trail = [];
+      state.ball.settledTimer = 0;
+
+      // フィードバック表示
+      const absDelta = Math.abs(delta);
+      const absAim = Math.abs(aimNorm);
+      const aimTag =
+        absAim <= POWER_CONFIG.aimDeadzone ? '狙いドンピシャ' :
+        aimNorm < 0 ? `左へズレ(${Math.round(aimNorm * 100)}%)` :
+        `右へズレ(+${Math.round(aimNorm * 100)}%)`;
+
+      if (absDelta <= POWER_CONFIG.justHalfWidth && absAim <= POWER_CONFIG.aimGoodLimit) {
+        spawnFeedback('JUST SHOOT!', `${aimTag}・スイートスポット！`, 'just', state.ball.x / w, 0.52);
+      } else if (absAim > POWER_CONFIG.aimGoodLimit) {
+        const dirLabel = aimNorm < 0 ? 'LEFT MISS' : 'RIGHT MISS';
+        spawnFeedback(dirLabel, `左右のズレが大きすぎます（${aimTag}）`, aimNorm < 0 ? 'weak' : 'strong', state.ball.x / w, 0.52);
+      } else if (delta < 0) {
+        spawnFeedback(absDelta <= POWER_CONFIG.nearHalfWidth ? 'SLIGHT WEAK' : 'TOO WEAK', `${aimTag}・パワー不足`, 'weak', state.ball.x / w, 0.52);
+      } else {
+        spawnFeedback(absDelta <= POWER_CONFIG.nearHalfWidth ? 'SLIGHT STRONG' : 'TOO STRONG', `${aimTag}・パワー過多`, 'strong', state.ball.x / w, 0.52);
+      }
+    }
+
+    // -----------------------------
+    // 6. 選手モーション＆2.5D物理＆スプリングネット更新
+    // -----------------------------
+    function updatePlayerMotion(dt, w, h) {
+      const p = state.player;
+      p.bodyLeanX += (state.aimNorm * 0.45 - p.bodyLeanX) * Math.min(1, dt * 12);
+
+      if (p.phase === 'idle') {
+        p.crouchAmount = Math.max(0, p.crouchAmount - dt * 6);
+        p.jumpHeight = Math.max(0, p.jumpHeight - dt * 140);
+        p.armExtension = Math.max(0, p.armExtension - dt * 6);
+        p.wristSnap = Math.max(0, p.wristSnap - dt * 8);
+        if (!state.ball.inFlight) {
+          resetBallPosition(w, h);
+        }
+        return;
+      }
+
+      p.phaseTime += dt;
+
+      if (p.phase === 'release') {
+        const t = Math.min(1, p.phaseTime / p.releaseDuration);
+        // 前半で沈み込み→後半でジャンプ＆腕を上方へ伸ばす
+        p.crouchAmount = t < 0.35 ? t / 0.35 : Math.max(0, 1 - (t - 0.35) / 0.45);
+        const jumpCurve = t > 0.25 ? Math.sin(((t - 0.25) / 0.75) * Math.PI * 0.75) : 0;
+        p.jumpHeight = jumpCurve * (16 + p.pendingPower * 16);
+        p.armExtension = t > 0.2 ? Math.min(1, (t - 0.2) / 0.75) : 0;
+        p.wristSnap = t > 0.65 ? (t - 0.65) / 0.35 : 0;
+
+        // ボールを選手の手元位置に追従させる
+        const anchor = getPlayerAnchor(w, h);
+        const handX = anchor.x + p.bodyLeanX * 28 + (1 - p.armExtension) * 10 + p.pendingAimNorm * 14;
+        const handY = anchor.y - p.jumpHeight + p.crouchAmount * 14 - (52 + p.armExtension * 46);
+        state.ball.x = handX;
+        state.ball.y = handY;
+        state.ball.z = 0.04;
+        state.ball.radius = state.ball.baseRadius * (1 - p.armExtension * 0.08);
+
+        if (t >= 1 && !p.hasReleasedBall) {
+          p.hasReleasedBall = true;
+          p.phase = 'follow';
+          p.phaseTime = 0;
+          releaseBallFromMotion(p.pendingPower, p.pendingAimNorm, { x: handX, y: handY - 8 });
+        }
+      } else if (p.phase === 'follow') {
+        const t = Math.min(1, p.phaseTime / p.followDuration);
+        p.crouchAmount = Math.min(0.4, t * 0.45);
+        p.jumpHeight = Math.max(0, (1 - t) * 14);
+        p.armExtension = Math.max(0.25, 1 - t * 0.7);
+        p.wristSnap = Math.max(0, 1 - t * 1.4);
+
+        if (t >= 1) {
+          p.phase = 'idle';
+          p.phaseTime = 0;
+        }
+      }
+    }
+
+    function updateNetMesh(dt) {
+      const net = state.hoop.net;
+      if (!net) return;
+
+      const b = state.ball;
+      const stiffness = 145;
+      const damping = 11.5;
+      const nearNet = b.inFlight && b.z > 0.84 && b.z < 1.25;
+
+      for (let r = 0; r <= net.rows; r++) {
+        for (let c = 0; c < net.cols; c++) {
+          const n = net.nodes[r][c];
+          if (n.pinned) {
+            n.x = n.restX;
+            n.y = n.restY;
+            n.vx = 0;
+            n.vy = 0;
+            continue;
+          }
+
+          if (nearNet) {
+            const dx = n.x - b.x;
+            const dy = n.y - b.y;
+            const dist = Math.hypot(dx, dy);
+            const influenceRadius = b.radius * 2.4 + 14;
+            if (dist < influenceRadius && dist > 0.001) {
+              const falloff = 1 - dist / influenceRadius;
+              n.vx += (dx / dist) * falloff * 260 * dt + b.vx * falloff * 0.25 * dt;
+              n.vy += (falloff * 380 + Math.max(0, b.vy) * falloff * 0.35) * dt;
+            }
+          }
+
+          const ax = (n.restX - n.x) * stiffness - n.vx * damping;
+          const ay = (n.restY - n.y) * stiffness - n.vy * damping;
+          n.vx += ax * dt;
+          n.vy += ay * dt;
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+        }
+      }
+    }
+
+    function updatePhysics(dt) {
+      const w = Math.max(320, canvas.clientWidth || window.innerWidth || 390);
+      const h = Math.max(420, canvas.clientHeight || window.innerHeight || 720);
+      const gScreen = 1080;
+
+      // 動くゴールモードの更新
+      if (state.mode === 'moving') {
+        state.hoop.movePhase += dt * 1.55;
+        const moveRangeX = Math.min(105, w * 0.21);
+        const moveRangeY = 16;
+        const prevX = state.hoop.x;
+        const prevY = state.hoop.y;
+        state.hoop.x = state.hoop.baseX + Math.sin(state.hoop.movePhase) * moveRangeX;
+        state.hoop.y = state.hoop.baseY + Math.sin(state.hoop.movePhase * 2) * moveRangeY;
+        if (state.hoop.net) {
+          const dx = state.hoop.x - prevX;
+          const dy = state.hoop.y - prevY;
+          for (const row of state.hoop.net.nodes) {
+            for (const node of row) {
+              node.restX += dx;
+              node.restY += dy;
+              node.x += dx;
+              node.y += dy;
+            }
+          }
+        }
+      } else {
+        state.hoop.x = state.hoop.baseX;
+        state.hoop.y = state.hoop.baseY;
+      }
+
+      if (state.hoop.swishFlash > 0) {
+        state.hoop.swishFlash = Math.max(0, state.hoop.swishFlash - dt * 1.8);
+      }
+      if (state.hoop.rimShake > 0) {
+        state.hoop.rimShake = Math.max(0, state.hoop.rimShake - dt * 4.5);
+      }
+
+      // 左右矢印キーによる左右エイム調整（投球は振り専用）
+      if (!state.ball.inFlight && state.player.phase === 'idle' && !state.isGameOver && state.keyAimDir !== 0) {
+        state.aimNorm = Math.max(-1, Math.min(1, state.aimNorm + state.keyAimDir * dt * 1.15));
+        state.aimOffsetX = state.aimNorm * 115;
+        updateHUD();
+      }
+
+      if (!state.ball.inFlight && state.player.phase === 'idle' && !state.isGameOver && state.currentPowerPreview > 0) {
+        state.currentPowerPreview = Math.max(0, state.currentPowerPreview - dt * 0.45);
+        updateHUD();
+      }
+
+      updatePlayerMotion(dt, w, h);
+      updateNetMesh(dt);
+
+      // パーティクル更新
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 460 * dt;
+        p.life -= dt;
+        p.alpha = Math.max(0, p.life / 0.75);
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+        }
+      }
+
+      // ボール飛行中の2.5D物理演算
+      if (state.ball.inFlight) {
+        const subSteps = 6;
+        const subDt = dt / subSteps;
+        const b = state.ball;
+
+        b.trail.push({ x: b.x, y: b.y, z: b.z, radius: b.radius, alpha: 0.45 });
+        if (b.trail.length > 15) {
+          b.trail.shift();
+        }
+        b.trail.forEach((t, idx) => {
+          t.alpha = ((idx + 1) / b.trail.length) * 0.36;
+        });
+
+        const hoopX = state.hoop.x;
+        const hoopY = state.hoop.y;
+        const rx = state.hoop.rimRadiusX;
+        const ry = state.hoop.rimRadiusY;
+        const boardTop = hoopY + state.hoop.boardOffsetY - state.hoop.boardHeight * 0.5;
+        const boardBottom = boardTop + state.hoop.boardHeight;
+        const boardHalfW = state.hoop.boardWidth * 0.5;
+
+        for (let s = 0; s < subSteps; s++) {
+          const prevY = b.y;
+          const prevZ = b.z;
+
+          b.vy += gScreen * subDt;
+          b.x += b.vx * subDt;
+          b.y += b.vy * subDt;
+          b.z += b.vz * subDt;
+          b.rotation += b.vRot * subDt;
+
+          const perspectiveScale = Math.max(0.42, 1.0 - Math.min(1.15, b.z) * 0.44);
+          b.radius = b.baseRadius * perspectiveScale;
+
+          if (Math.abs(b.z - 1.0) < 0.09) {
+            const dx = b.x - hoopX;
+            const dy = (b.y - hoopY) * 2.2;
+            const ellipseDist = Math.hypot(dx, dy);
+            const rimHitRadius = rx * 0.94;
+            const ballHitTol = b.radius * 0.52 + 4.0;
+
+            if (Math.abs(ellipseDist - rimHitRadius) < ballHitTol && ellipseDist > 4) {
+              const nx = dx / ellipseDist;
+              const ny = (b.y - hoopY) / Math.max(1, ry);
+              const nLen = Math.hypot(nx, ny) || 1;
+              const unx = nx / nLen;
+              const uny = ny / nLen;
+
+              const vn = b.vx * unx + b.vy * uny;
+              if (vn < 0) {
+                const restitution = 0.74;
+                b.vx = (b.vx - (1 + restitution) * vn * unx) + (Math.random() - 0.5) * 35;
+                b.vy = (b.vy - (1 + restitution) * vn * uny) - 24;
+                b.vz = -Math.abs(b.vz) * 0.35;
+                b.hitRim = true;
+                state.hoop.rimShake = 1.0;
+                sound.playBounce(Math.min(1, Math.abs(vn) / 420), true);
+                triggerCourtShake();
+              }
+            }
+
+            const insideEllipse = (dx * dx) / (rx * rx) + ((b.y - hoopY) * (b.y - hoopY)) / (ry * ry * 1.65) <= 0.88;
+            if (prevY <= hoopY + 4 && b.y > hoopY + 2 && b.vy > 0 && insideEllipse) {
+              b.passedTopPlane = true;
+              b.passedThroughRim = true;
+            }
+          }
+
+          if (prevZ < 1.06 && b.z >= 1.06) {
+            if (Math.abs(b.x - hoopX) <= boardHalfW + b.radius * 0.4 && b.y >= boardTop - b.radius * 0.4 && b.y <= boardBottom + b.radius * 0.4) {
+              b.z = 1.06;
+              b.vz = -Math.abs(b.vz) * 0.62;
+              b.vy = b.vy * 0.72 - 45;
+              b.vx = b.vx * 0.65 + (b.x - hoopX) * 1.4;
+              b.hitBoard = true;
+              state.hoop.rimShake = 0.8;
+              sound.playBounce(0.75, false);
+              triggerCourtShake();
+            }
+          }
+
+          if (b.passedThroughRim && !b.scoredThisShot && b.y > hoopY + 14 && b.vy > 0 && b.z >= 0.9 && b.z <= 1.25) {
+            handleGoalScored(!b.hitRim && !b.hitBoard);
+          }
+        }
+
+        const floorY = h - 78;
+        if (b.y + b.radius > floorY) {
+          b.y = floorY - b.radius;
+          if (Math.abs(b.vy) > 130) {
+            b.vy = -b.vy * 0.5;
+            b.vx *= 0.76;
+            b.vz *= 0.65;
+            b.vRot = b.vx * 0.04;
+            sound.playBounce(Math.min(1, Math.abs(b.vy) / 500), false);
+          } else {
+            b.vy = 0;
+            b.vx *= 0.84;
+            b.vz = 0;
+            b.vRot = 0;
+            b.settledTimer += dt;
+          }
+        }
+
+        const outOfBounds = b.x < -90 || b.x > w + 90 || b.y > h + 90 || b.z > 1.55;
+        if (outOfBounds || b.settledTimer > 0.42) {
+          finishShotTurn();
+        }
+      }
+    }
+
+    function handleGoalScored(isSwish) {
+      state.ball.scoredThisShot = true;
+      state.madeShots += 1;
+      state.streak += 1;
+      state.hoop.swishFlash = 1.0;
+
+      const points = isSwish ? 3 : 2;
+      const streakBonus = state.streak >= 3 ? Math.floor(state.streak / 3) : 0;
+      state.score += points + streakBonus;
+
+      if (state.score > state.best) {
+        state.best = state.score;
+        localStorage.setItem(BEST_KEY, String(state.best));
+      }
+
+      const net = state.hoop.net;
+      if (net) {
+        for (let r = 1; r <= net.rows; r++) {
+          const pull = (r / net.rows) * (isSwish ? 24 : 16);
+          for (let c = 0; c < net.cols; c++) {
+            net.nodes[r][c].vy += pull * 6.8;
+            net.nodes[r][c].vx += (net.nodes[r][c].x - state.hoop.x) * (isSwish ? 2.5 : 1.6);
+          }
+        }
+      }
+
+      spawnParticles(
+        state.hoop.x,
+        state.hoop.y + 10,
+        isSwish ? 32 : 20,
+        isSwish ? ['#34d399', '#fbbf24', '#38bdf8', '#ffffff'] : ['#fbbf24', '#fb923c', '#34d399']
+      );
+
+      sound.playScore(isSwish);
+
+      const label = isSwish ? `SWISH!! +${points + streakBonus}` : `GOAL IN! +${points + streakBonus}`;
+      const sub = state.streak > 1 ? `${state.streak}連続メイク！` : (isSwish ? 'ネットを揺らす完璧なスウィッシュ！' : 'リングを通過！');
+      spawnFeedback(label, sub, 'just', state.hoop.x / Math.max(320, canvas.clientWidth), 0.25);
+
+      updateHUD();
+    }
+
+    function finishShotTurn() {
+      const w = Math.max(320, canvas.clientWidth);
+      const wasScored = state.ball.scoredThisShot;
+
+      if (!wasScored) {
+        state.streak = 0;
+        sound.playMiss();
+
+        const delta = state.lastShotPower - POWER_CONFIG.sweetCenter;
+        const aim = state.lastShotAimNorm;
+
+        if (Math.abs(aim) > POWER_CONFIG.aimGoodLimit) {
+          spawnFeedback(
+            aim < 0 ? 'WIDE LEFT!' : 'WIDE RIGHT!',
+            aim < 0 ? '左へ大きくズレてゴール横を通過' : '右へ大きくズレてゴール横を通過',
+            aim < 0 ? 'weak' : 'strong',
+            0.5,
+            0.35
+          );
+        } else if (state.ball.hitBoard) {
+          spawnFeedback('BACKBOARD!', '強すぎてバックボードに弾かれた…', 'strong', 0.5, 0.34);
+        } else if (delta < -POWER_CONFIG.justHalfWidth) {
+          spawnFeedback('SHORT / WEAK', 'パワーが足りず手前に落ちた', 'weak', 0.5, 0.48);
+        } else if (delta > POWER_CONFIG.justHalfWidth) {
+          spawnFeedback('LONG / STRONG', 'パワーが強すぎて奥へ抜けた', 'strong', 0.5, 0.33);
+        } else {
+          spawnFeedback('RIM OUT!', 'リングに弾かれてしまった…', 'neutral', 0.5, 0.33);
+        }
+      }
+
+      if (state.mode === '10balls' || state.mode === 'moving') {
+        state.ballsLeft -= 1;
+        updateHUD();
+        if (state.ballsLeft <= 0) {
+          endGame();
+          return;
+        }
+      } else {
+        updateHUD();
+      }
+
+      resetPlayerMotion();
+      resetBallPosition(w, Math.max(420, canvas.clientHeight));
+    }
+
+    // -----------------------------
+    // 7. リアル描画（三人称コート・正面ゴール・スプリングネット・バスケ選手・ボール）
+    // -----------------------------
+    function drawCourtAndBackdrop(w, h) {
+      // アリーナ背景グラデーション
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+      skyGrad.addColorStop(0, '#070b16');
+      skyGrad.addColorStop(0.55, '#111a31');
+      skyGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // アリーナ観客席・照明の遠景シルエット
+      const horizonY = Math.max(125, state.hoop.y - 88);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, horizonY - 46, w, 46);
+
+      // 上部スポットライトの柔らかな光柱
+      const spotGrad = ctx.createRadialGradient(state.hoop.x, horizonY - 30, 12, state.hoop.x, state.hoop.y + 40, w * 0.58);
+      spotGrad.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
+      spotGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.05)');
+      spotGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = spotGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 三人称視点のハードウッドコート床（奥：horizonY 〜 手前：h）
+      const floorTopY = horizonY;
+      const floorBottomY = h;
+      const courtGrad = ctx.createLinearGradient(0, floorTopY, 0, floorBottomY);
+      courtGrad.addColorStop(0, '#7c4720');
+      courtGrad.addColorStop(0.45, '#a8642d');
+      courtGrad.addColorStop(1, '#c87d3b');
+      ctx.fillStyle = courtGrad;
+      ctx.fillRect(0, floorTopY, w, floorBottomY - floorTopY);
+
+      // フローリング木目ライン（遠近法で中央へ収束）
+      ctx.strokeStyle = 'rgba(58, 28, 8, 0.24)';
+      ctx.lineWidth = 1;
+      const plankCount = 18;
+      for (let i = 0; i <= plankCount; i++) {
+        const ratio = i / plankCount;
+        const topX = w * 0.5 + (ratio - 0.5) * w * 0.44;
+        const botX = w * 0.5 + (ratio - 0.5) * w * 1.25;
+        ctx.beginPath();
+        ctx.moveTo(topX, floorTopY);
+        ctx.lineTo(botX, floorBottomY);
+        ctx.stroke();
+      }
+
+      // 横方向の板目ライン
+      for (let row = 1; row <= 8; row++) {
+        const t = Math.pow(row / 8, 1.35);
+        const y = floorTopY + t * (floorBottomY - floorTopY);
+        ctx.strokeStyle = 'rgba(42, 19, 5, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // コートライン描画（ペイントエリア/キー・フリースロー円・3Pアーク）
+      const hoopX = state.hoop.x;
+      const keyTopY = floorTopY + 12;
+      const keyBotY = floorTopY + (floorBottomY - floorTopY) * 0.62;
+      const keyTopHalfW = state.hoop.boardWidth * 0.56;
+      const keyBotHalfW = w * 0.24;
+
+      // ペイントエリア（キー）塗りつぶし
+      ctx.fillStyle = 'rgba(180, 68, 30, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(hoopX - keyTopHalfW, keyTopY);
+      ctx.lineTo(hoopX + keyTopHalfW, keyTopY);
+      ctx.lineTo(hoopX + keyBotHalfW, keyBotY);
+      ctx.lineTo(hoopX - keyBotHalfW, keyBotY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 白ライン共通スタイル
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.72)';
+      ctx.lineWidth = 2.2;
+
+      // ペイント枠
+      ctx.stroke();
+
+      // フリースローライン（手前線）
+      ctx.beginPath();
+      ctx.moveTo(hoopX - keyBotHalfW, keyBotY);
+      ctx.lineTo(hoopX + keyBotHalfW, keyBotY);
+      ctx.stroke();
+
+      // フリースローサークル（楕円）
+      ctx.beginPath();
+      ctx.ellipse(hoopX, keyBotY, keyBotHalfW, 16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 3ポイントライン（大きな弧）
+      ctx.beginPath();
+      ctx.ellipse(hoopX, keyTopY + 18, Math.min(w * 0.44, 225), (floorBottomY - floorTopY) * 0.56, 0, 0.14 * Math.PI, 0.86 * Math.PI);
+      ctx.stroke();
+
+      // ゴール下フロアのターゲット投影マーカー＆左右ズレガイド線
+      ctx.save();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(hoopX, state.hoop.y + 18);
+      ctx.lineTo(hoopX, floorBottomY - 24);
+      ctx.stroke();
+
+      // 現在の左右ズレ狙いライン
+      const aimTargetX = hoopX + state.aimNorm * (state.hoop.rimRadiusX * 1.45);
+      ctx.strokeStyle = Math.abs(state.aimNorm) <= POWER_CONFIG.aimGoodLimit
+        ? 'rgba(52, 211, 153, 0.65)'
+        : 'rgba(251, 191, 36, 0.65)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(state.ball.x, state.ball.y);
+      ctx.lineTo(aimTargetX, state.hoop.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFrontHoopAndNet(backPass = true) {
+      const h = state.hoop;
+      const shakeX = h.rimShake > 0 ? Math.sin(performance.now() * 0.08) * h.rimShake * 4 : 0;
+      const hx = h.x + shakeX;
+      const hy = h.y;
+      const rx = h.rimRadiusX;
+      const ry = h.rimRadiusY;
+
+      const boardCenterY = hy + h.boardOffsetY;
+      const boardLeft = hx - h.boardWidth * 0.5;
+      const boardTop = boardCenterY - h.boardHeight * 0.5;
+
+      if (backPass) {
+        // ゴール支柱（ポール）
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(hx - 7, boardTop - 42, 14, 44);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(hx - 11, boardTop - 48, 22, 8);
+
+        // バックボード本体（半透明アクリル＋ホワイトフレーム）
+        ctx.save();
+        const glassGrad = ctx.createLinearGradient(boardLeft, boardTop, boardLeft + h.boardWidth, boardTop + h.boardHeight);
+        glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
+        glassGrad.addColorStop(0.5, 'rgba(248, 250, 252, 0.20)');
+        glassGrad.addColorStop(1, 'rgba(148, 163, 184, 0.30)');
+        ctx.fillStyle = glassGrad;
+        ctx.fillRect(boardLeft, boardTop, h.boardWidth, h.boardHeight);
+
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(boardLeft, boardTop, h.boardWidth, h.boardHeight);
+
+        // シューターズスクエア（リング上の赤枠）
+        const sqW = rx * 1.15;
+        const sqH = h.boardHeight * 0.38;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(hx - sqW * 0.5, hy - sqH - 6, sqW, sqH);
+
+        // バックボードからリングへのブラケット
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(hx - 14, hy - 5, 28, 7);
+        ctx.restore();
+
+        // リング奥側半円
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = h.rimThickness * 0.85;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, rx, ry, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+
+        // スプリングメッシュネット描画
+        const net = h.net;
+        if (net) {
+          ctx.save();
+          ctx.strokeStyle = h.swishFlash > 0.1
+            ? `rgba(255, 255, 255, ${0.7 + h.swishFlash * 0.3})`
+            : 'rgba(248, 250, 252, 0.86)';
+          ctx.lineWidth = 1.6;
+
+          for (let r = 0; r < net.rows; r++) {
+            for (let c = 0; c < net.cols; c++) {
+              const nextC = (c + 1) % net.cols;
+              const n00 = net.nodes[r][c];
+              const n10 = net.nodes[r][nextC];
+              const n01 = net.nodes[r + 1][c];
+              const n11 = net.nodes[r + 1][nextC];
+
+              // 斜めメッシュ交差編み
+              ctx.beginPath();
+              ctx.moveTo(n00.x, n00.y);
+              ctx.lineTo(n11.x, n11.y);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(n10.x, n10.y);
+              ctx.lineTo(n01.x, n01.y);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      } else {
+        // リング手前側半円（ボールとの前後重なりを自然にするため前面パスで描画）
+        const rimGrad = ctx.createLinearGradient(hx - rx, hy, hx + rx, hy);
+        rimGrad.addColorStop(0, '#c2410c');
+        rimGrad.addColorStop(0.5, h.swishFlash > 0.1 ? '#fde047' : '#f97316');
+        rimGrad.addColorStop(1, '#c2410c');
+
+        ctx.strokeStyle = rimGrad;
+        ctx.lineWidth = h.rimThickness;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, rx, ry, 0, 0, Math.PI);
+        ctx.stroke();
+      }
+    }
+
+    /**
+     * 三人称視点のバスケ選手（背中〜斜め後ろ視点でゴール方向を向く）を描画
+     */
+    function drawThirdPersonPlayer(w, h) {
+      const anchor = getPlayerAnchor(w, h);
+      const p = state.player;
+      const leanX = p.bodyLeanX * 26;
+      const crouchY = p.crouchAmount * 14;
+      const jumpY = p.jumpHeight;
+
+      const footY = anchor.y;
+      const hipY = footY - 42 + crouchY - jumpY;
+      const shoulderY = hipY - 46 + crouchY * 0.4;
+      const headY = shoulderY - 20;
+
+      const centerX = anchor.x + leanX * 0.6;
+      const headX = centerX + leanX * 0.45;
+
+      ctx.save();
+
+      // 床の接地影（ジャンプ中は小さく薄くなる）
+      const shadowScale = Math.max(0.45, 1 - jumpY / 70);
+      ctx.fillStyle = `rgba(15, 23, 42, ${0.42 * shadowScale})`;
+      ctx.beginPath();
+      ctx.ellipse(anchor.x, footY + 4, 34 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 脚（左脚・右脚）
+      const kneeSpread = 14 + p.crouchAmount * 6;
+      const footLift = jumpY > 2 ? 6 : 0;
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 左脚
+      ctx.beginPath();
+      ctx.moveTo(centerX - 10, hipY);
+      ctx.lineTo(centerX - kneeSpread, (hipY + footY) * 0.5 + crouchY * 0.3);
+      ctx.lineTo(centerX - 13, footY - footLift);
+      ctx.stroke();
+
+      // 右脚
+      ctx.beginPath();
+      ctx.moveTo(centerX + 10, hipY);
+      ctx.lineTo(centerX + kneeSpread, (hipY + footY) * 0.5 + crouchY * 0.3);
+      ctx.lineTo(centerX + 13, footY - footLift);
+      ctx.stroke();
+
+      // バッシュ（シューズ）
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.ellipse(centerX - 13, footY - footLift + 1, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(centerX + 13, footY - footLift + 1, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ショーツ（バスケパンツ）
+      const shortsGrad = ctx.createLinearGradient(centerX - 20, hipY - 12, centerX + 20, hipY + 12);
+      shortsGrad.addColorStop(0, '#ea580c');
+      shortsGrad.addColorStop(1, '#c2410c');
+      ctx.fillStyle = shortsGrad;
+      ctx.beginPath();
+      ctx.moveTo(centerX - 18, hipY - 10);
+      ctx.lineTo(centerX + 18, hipY - 10);
+      ctx.lineTo(centerX + 21, hipY + 12);
+      ctx.lineTo(centerX - 21, hipY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // ユニフォーム上衣（背中〜肩）
+      const jerseyGrad = ctx.createLinearGradient(centerX - 22, shoulderY, centerX + 22, hipY - 8);
+      jerseyGrad.addColorStop(0, '#f97316');
+      jerseyGrad.addColorStop(1, '#ea580c');
+      ctx.fillStyle = jerseyGrad;
+      ctx.beginPath();
+      ctx.moveTo(centerX - 20, shoulderY);
+      ctx.lineTo(centerX + 20, shoulderY);
+      ctx.lineTo(centerX + 17, hipY - 8);
+      ctx.lineTo(centerX - 17, hipY - 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // 背番号「23」
+      ctx.fillStyle = '#fffbeb';
+      ctx.font = '900 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('23', centerX, (shoulderY + hipY - 8) * 0.5 + 1);
+
+      // サポート腕（左手）
+      const leftElbowX = centerX - 24 + leanX * 0.3;
+      const leftElbowY = shoulderY + 14 - p.armExtension * 18;
+      const leftHandX = centerX - 12 + leanX * 0.5;
+      const leftHandY = shoulderY + 2 - p.armExtension * 34;
+
+      ctx.strokeStyle = '#fDBA74';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(centerX - 18, shoulderY + 4);
+      ctx.lineTo(leftElbowX, leftElbowY);
+      ctx.lineTo(leftHandX, leftHandY);
+      ctx.stroke();
+
+      // シューティング腕（右手・シュートモーションで高く伸び手首スナップ）
+      const rightShoulderX = centerX + 18;
+      const rightShoulderY = shoulderY + 4;
+      const rightElbowX = centerX + 24 + leanX * 0.4;
+      const rightElbowY = shoulderY + 8 - p.armExtension * 28;
+      const rightHandX = centerX + 10 + leanX * 0.6 + p.pendingAimNorm * 12;
+      const rightHandY = shoulderY - 8 - p.armExtension * 48 - p.wristSnap * 8;
+
+      ctx.strokeStyle = '#fed7aa';
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(rightShoulderX, rightShoulderY);
+      ctx.lineTo(rightElbowX, rightElbowY);
+      ctx.lineTo(rightHandX, rightHandY);
+      ctx.stroke();
+
+      // 頭部（後ろ姿＋ヘッドバンド）
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath();
+      ctx.arc(headX, headY, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 髪・ヘッドバンド
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(headX, headY - 2, 15.2, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.fill();
+
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(headX - 14.5, headY - 6, 29, 4.5);
+
+      ctx.restore();
+    }
+
+    function drawBasketball(b) {
+      // 軌跡トレイル
+      for (const t of b.trail) {
+        ctx.save();
+        ctx.fillStyle = `rgba(251, 146, 60, ${t.alpha * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, Math.max(4, t.radius * 0.85), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rotation);
+
+      const r = Math.max(7, b.radius);
+      const ballGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.15, 0, 0, r);
+      ballGrad.addColorStop(0, '#fb923c');
+      ballGrad.addColorStop(0.65, '#ea580c');
+      ballGrad.addColorStop(1, '#9a3412');
+
+      ctx.fillStyle = ballGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(41, 16, 4, 0.78)';
+      ctx.lineWidth = Math.max(1.2, r * 0.08);
+
+      ctx.beginPath();
+      ctx.moveTo(-r, 0);
+      ctx.lineTo(r, 0);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(0, r);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, -0.75, 0.75);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, Math.PI - 0.75, Math.PI + 0.75);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      const w = Math.max(320, canvas.clientWidth || window.innerWidth || 390);
+      const h = Math.max(420, canvas.clientHeight || window.innerHeight || 720);
+
+      ctx.clearRect(0, 0, w, h);
+
+      drawCourtAndBackdrop(w, h);
+      drawFrontHoopAndNet(true);
+
+      // 奥行き z に応じた描画順（z < 1.0 ならボール手前、z >= 1.0 ならゴール奥側）
+      if (state.ball.z < 1.0) {
+        drawBasketball(state.ball);
+        drawFrontHoopAndNet(false);
+        drawThirdPersonPlayer(w, h);
+      } else {
+        drawFrontHoopAndNet(false);
+        drawBasketball(state.ball);
+        drawThirdPersonPlayer(w, h);
+      }
+
+      drawParticles();
+    }
+
+    // -----------------------------
+    // 8. ゲームモード管理＆終了処理
+    // -----------------------------
+    function setMode(newMode) {
+      state.mode = newMode;
+      modeButtons.forEach((btn) => {
+        const active = btn.dataset.mode === newMode;
+        btn.className = active
+          ? 'mode-btn px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer bg-amber-500 text-slate-950 border-amber-300 shadow'
+          : 'mode-btn px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer bg-slate-900/80 text-slate-300 border-white/10 hover:border-white/25';
+      });
+      restartGame();
+    }
+
+    function restartGame() {
+      state.score = 0;
+      state.streak = 0;
+      state.ballsLeft = 10;
+      state.totalShots = 0;
+      state.madeShots = 0;
+      state.timeLeft = 30.0;
+      state.isGameOver = false;
+      state.currentPowerPreview = 0;
+      state.hoop.movePhase = 0;
+      state.hoop.x = state.hoop.baseX;
+      state.hoop.y = state.hoop.baseY;
+      state.hoop.net = createNetMesh(state.hoop.x, state.hoop.y, state.hoop.rimRadiusX);
+      state.particles = [];
+
+      gameoverModal.classList.add('hidden');
+      resetPlayerMotion();
+      resetBallPosition(Math.max(320, canvas.clientWidth), Math.max(420, canvas.clientHeight));
+      updateHUD();
+    }
+
+    function endGame() {
+      state.isGameOver = true;
+      resetPlayerMotion();
+
+      const modeNames = {
+        '10balls': '10球一本勝負',
+        '30sec': '30秒タイムアタック',
+        'moving': '動くゴール(10球)',
+        'endless': 'エンドレス'
+      };
+      const accuracy = state.totalShots > 0 ? Math.round((state.madeShots / state.totalShots) * 100) : 0;
+
+      modalModeLabel.textContent = modeNames[state.mode] || state.mode;
+      modalScore.textContent = state.score;
+      modalBest.textContent = state.best;
+      modalAccuracy.textContent = `${accuracy}%`;
+      gameoverModal.classList.remove('hidden');
+    }
+
+    // -----------------------------
+    // 9. 入力操作（スマホ振り＆左右傾き検出専用）
+    // -----------------------------
+    function handleDeviceMotion(event) {
+      const acc = event.acceleration || event.accelerationIncludingGravity;
+      if (!acc) return;
+
+      const x = acc.x || 0;
+      const y = acc.y || 0;
+      const z = acc.z || 0;
+
+      let magnitude = Math.hypot(x, y, z);
+      if (!event.acceleration && event.accelerationIncludingGravity) {
+        magnitude = Math.abs(magnitude - 9.81);
+      }
+
+      state.currentAccelMag = magnitude;
+
+      if (state.isGameOver || state.ball.inFlight || state.player.phase !== 'idle') {
+        updateHUD();
+        return;
+      }
+
+      const previewPower = Math.max(0, Math.min(1, (magnitude - 1.5) / 26.0));
+      state.currentPowerPreview = Math.max(state.currentPowerPreview * 0.85, previewPower);
+
+      if (Math.abs(x) > 1.2) {
+        const lateralShift = Math.max(-0.35, Math.min(0.35, x / 18.0));
+        state.aimNorm = Math.max(-1.0, Math.min(1.0, state.aimNorm * 0.75 + lateralShift * 0.45));
+        state.aimOffsetX = state.aimNorm * 115;
+      }
+
+      // 一定以上の「振る」モーションでシュートモーション開始（しきい値 9.5m/s^2、クールダウン 550ms）
+      const shakeThreshold = 9.5;
+      const now = performance.now();
+      if (magnitude >= shakeThreshold && now - state.lastShakeTime > 550) {
+        sound.ensureContext();
+        state.lastShakeTime = now;
+        dbgShakeStatus.textContent = 'SHOOT MOTION!';
+        dbgShakeStatus.className = 'text-emerald-300 font-bold';
+        setTimeout(() => {
+          dbgShakeStatus.textContent = '待機中';
+          dbgShakeStatus.className = 'text-slate-400';
+        }, 550);
+
+        const normalized = Math.max(0.15, Math.min(1.0, (magnitude - 7.0) / 21.0));
+        triggerShakeShoot(normalized, state.aimNorm);
+      }
+
+      updateHUD();
+    }
+
+    function handleDeviceOrientation(event) {
+      const gamma = typeof event.gamma === 'number' ? event.gamma : 0;
+      const beta = typeof event.beta === 'number' ? event.beta : 0;
+
+      state.tiltGamma = gamma;
+      state.tiltBeta = beta;
+
+      if (state.isGameOver || state.ball.inFlight || state.player.phase !== 'idle') {
+        updateHUD();
+        return;
+      }
+
+      const deadzoneDeg = 2.5;
+      let norm = 0;
+      if (Math.abs(gamma) > deadzoneDeg) {
+        const sign = Math.sign(gamma);
+        norm = sign * Math.min(1.0, (Math.abs(gamma) - deadzoneDeg) / 22.5);
+      }
+
+      state.aimNorm = norm;
+      state.aimOffsetX = norm * 115;
+      updateHUD();
+    }
+
+    async function requestSensorPermission() {
+      sound.ensureContext();
+      try {
+        let motionGranted = false;
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          const res = await DeviceMotionEvent.requestPermission();
+          motionGranted = res === 'granted';
+        } else if ('DeviceMotionEvent' in window) {
+          motionGranted = true;
+        }
+
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const orientRes = await DeviceOrientationEvent.requestPermission();
+          if (orientRes === 'granted') {
+            window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+          }
+        } else if ('DeviceOrientationEvent' in window) {
+          window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+        }
+
+        if (motionGranted) {
+          enableMotionListener();
+          showBanner('センサー有効！スマホを振ると選手がシュートモーションを開始します。', 'success');
+        } else {
+          showBanner('センサー許可が必要です。「センサー許可」ボタンを押して有効化してください。', 'warn');
+        }
+      } catch (err) {
+        showBanner('加速度センサーを利用できません。対応スマホで「センサー許可」をお試しください。', 'warn');
+      }
+    }
+
+    function enableMotionListener() {
+      if (state.sensorEnabled) return;
+      window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+      window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+      state.sensorEnabled = true;
+      sensorBtnText.textContent = 'センサーON';
+      btnSensor.classList.remove('bg-amber-500/20', 'text-amber-200');
+      btnSensor.classList.add('bg-emerald-500/25', 'text-emerald-200', 'border-emerald-400/60');
+    }
+
+    // PC等で加速度センサーを振れない環境向けの「振りテスト」ボタン
+    btnSimShake.addEventListener('click', () => {
+      sound.ensureContext();
+      if (state.isGameOver || state.ball.inFlight || state.player.phase !== 'idle') return;
+      // スイートスポット付近（0.64〜0.76）を中心にランダムな振りパワーをテスト
+      const simPower = POWER_CONFIG.sweetCenter + (Math.random() - 0.5) * 0.13;
+      state.currentAccelMag = 14 + simPower * 16;
+      dbgShakeStatus.textContent = 'TEST SHAKE!';
+      dbgShakeStatus.className = 'text-amber-300 font-bold';
+      setTimeout(() => {
+        dbgShakeStatus.textContent = '待機中';
+        dbgShakeStatus.className = 'text-slate-400';
+      }, 550);
+      triggerShakeShoot(simPower, state.aimNorm);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        state.keyAimDir = -1;
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        state.keyAimDir = 1;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        state.keyAimDir = 0;
+      }
+    });
+
+    btnSensor.addEventListener('click', requestSensorPermission);
+
+    btnSound.addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      iconSoundOn.classList.toggle('hidden', muted);
+      iconSoundOff.classList.toggle('hidden', !muted);
+    });
+
+    btnRestart.addEventListener('click', () => {
+      sound.ensureContext();
+      restartGame();
+    });
+
+    btnPlayAgain.addEventListener('click', () => {
+      sound.ensureContext();
+      restartGame();
+    });
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.ensureContext();
+        setMode(btn.dataset.mode);
+      });
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    if ('DeviceMotionEvent' in window && typeof DeviceMotionEvent.requestPermission !== 'function') {
+      enableMotionListener();
+    }
+
+    // -----------------------------
+    // 10. メインループ
+    // -----------------------------
+    let lastTimestamp = performance.now();
+
+    function gameLoop(now) {
+      const rawDt = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+      const dt = Math.min(0.033, Math.max(0.001, rawDt));
+
+      if (state.mode === '30sec' && !state.isGameOver) {
+        state.timeLeft -= dt;
+        updateHUD();
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateHUD();
+          endGame();
+        }
+      }
+
+      updatePhysics(dt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // 初期化実行
+    resizeCanvas();
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
