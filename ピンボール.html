@@ -500,24 +500,48 @@
   }
 
   function buildBumpersAndPins() {
-    const { playLeft, playRight, railTopY, topWall, laneLeft, slotWidth } = getLayout();
+    const { playLeft, playRight, railTopY, topWall, laneLeft, slotWidth, ballRadius } = getLayout();
     const fieldW = playRight - playLeft;
     const fieldH = Math.max(160, railTopY - topWall);
-    const bRadius = Math.max(14, Math.min(21, fieldW * 0.05));
+    const bRadius = Math.max(13, Math.min(20, fieldW * 0.048));
 
-    const centers = [
-      { cx: playLeft + fieldW * 0.26, cy: topWall + fieldH * 0.28 },
-      { cx: playLeft + fieldW * 0.68, cy: topWall + fieldH * 0.28 },
-      { cx: playLeft + fieldW * 0.32, cy: topWall + fieldH * 0.62 },
-      { cx: playLeft + fieldW * 0.68, cy: topWall + fieldH * 0.62 }
-    ];
+    // 毎回ランダムで4〜6個の邪魔する点（反射バンパー）を画面中央付近に配置
+    const bumperCount = Math.floor(Math.random() * 3) + 4; // 4, 5, 6
+    const minX = playLeft + bRadius + ballRadius * 1.4;
+    const maxX = playRight - bRadius - ballRadius * 1.4;
+    const minY = topWall + fieldH * 0.20 + bRadius;
+    const maxY = railTopY - fieldH * 0.18 - bRadius;
 
-    bumpers = centers.map((c, idx) => ({
-      id: 'b_' + idx,
-      x: c.cx + (Math.random() - 0.5) * 16,
-      y: c.cy + (Math.random() - 0.5) * 14,
-      r: bRadius
-    }));
+    const minSpacing = bRadius * 2 + ballRadius * 2.3;
+    const nextBumpers = [];
+
+    for (let i = 0; i < bumperCount; i++) {
+      let placed = null;
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const cx = minX + Math.random() * Math.max(10, maxX - minX);
+        const cy = minY + Math.random() * Math.max(10, maxY - minY);
+        const tooClose = nextBumpers.some(existing => Math.hypot(existing.x - cx, existing.y - cy) < minSpacing);
+        if (!tooClose) {
+          placed = { x: cx, y: cy };
+          break;
+        }
+      }
+      if (!placed) {
+        const ratio = bumperCount > 1 ? i / (bumperCount - 1) : 0.5;
+        placed = {
+          x: minX + ratio * Math.max(10, maxX - minX),
+          y: (minY + maxY) * 0.5 + ((i % 2 === 0 ? -1 : 1) * fieldH * 0.12)
+        };
+      }
+      nextBumpers.push({
+        id: 'b_' + i,
+        x: placed.x,
+        y: placed.y,
+        r: bRadius
+      });
+    }
+
+    bumpers = nextBumpers;
 
     const pinR = Math.max(3.5, Math.min(6, slotWidth * 0.1));
     railPins = [];
