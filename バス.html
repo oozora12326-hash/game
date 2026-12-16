@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>BASS MASTER PRO - リアルモーションバス釣り</title>
+<style>
+  :root {
+    --bg-dark: #061018;
+    --panel-bg: rgba(8, 22, 34, 0.86);
+    --accent: #00e5ff;
+    --accent-warm: #ff9100;
+    --danger: #ff1744;
+    --success: #00e676;
+    --text-main: #f0f7fa;
+    --text-sub: #8ba3b5;
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    touch-action: none;
+  }
+  #gameCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+
+  /* UI Layer */
+  #ui-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: env(safe-area-inset-top, 12px) 12px env(safe-area-inset-bottom, 12px) 12px;
+  }
+
+  /* Top HUD */
+  .top-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .hud-card {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    padding: 8px 12px;
+    pointer-events: auto;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+  .phase-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #03151e;
+    margin-bottom: 4px;
+  }
+  .phase-title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .phase-sub {
+    font-size: 11px;
+    color: var(--text-sub);
+    margin-top: 2px;
+  }
+
+  .top-right-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .btn-mini {
+    background: rgba(15, 38, 56, 0.9);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .btn-mini:active {
+    transform: scale(0.95);
+    background: rgba(0, 229, 255, 0.25);
+  }
+
+  /* LiveScope Sonar Box */
+  .sonar-box {
+    width: 148px;
+    height: 102px;
+    background: rgba(2, 12, 22, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.15), 0 4px 14px rgba(0,0,0,0.5);
+  }
+  #sonarCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .sonar-label {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* Center Dynamic Alerts */
+  #alert-banner {
+    position: fixed;
+    top: 28%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.8);
+    z-index: 20;
+    pointer-events: none;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  }
+  #alert-banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .alert-main {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #fff;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 229, 255, 0.6);
+    white-space: nowrap;
+  }
+  .alert-sub {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffd54f;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    margin-top: 2px;
+  }
+
+  /* Tension & Fight Meter */
+  #tension-container {
+    position: fixed;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 15;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .tension-track {
+    width: 18px;
+    height: 190px;
+    background: rgba(5, 15, 25, 0.85);
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+  }
+  .tension-zone-danger-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 18%;
+    background: rgba(255, 23, 68, 0.35);
+    border-bottom: 1px dashed rgba(255, 23, 68, 0.8);
+  }
+  .tension-zone-sweet {
+    position: absolute;
+    top: 22%;
+    left: 0;
+    right: 0;
+    height: 46%;
+    background: rgba(0, 230, 118, 0.22);
+    border-top: 1px dashed rgba(0, 230, 118, 0.6);
+    border-bottom: 1px dashed rgba(0, 230, 118, 0.6);
+  }
+  .tension-zone-slack {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 20%;
+    background: rgba(255, 196, 0, 0.25);
+  }
+  #tension-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 50%;
+    background: linear-gradient(to top, #00e5ff, #00e676, #ffea00, #ff1744);
+    border-radius: 8px;
+    transition: height 0.05s linear;
+  }
+  .tension-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 4px #000;
+    writing-mode: vertical-rl;
+    letter-spacing: 0.1em;
+  }
+
+  /* Bottom Controls */
+  .bottom-hud {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .telemetry-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 8px 14px;
+    pointer-events: auto;
+  }
+  .tele-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tele-label {
+    font-size: 10px;
+    color: var(--text-sub);
+    font-weight: 600;
+  }
+  .tele-val {
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+  }
+
+  /* Lure Selector */
+  .lure-selector {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    pointer-events: auto;
+  }
+  .lure-btn {
+    flex: 1;
+    min-width: 78px;
+    background: rgba(10, 26, 40, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 7px 6px;
+    color: var(--text-main);
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .lure-btn.active {
+    background: rgba(0, 229, 255, 0.2);
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+  }
+  .lure-name {
+    font-size: 11px;
+    font-weight: 800;
+    display: block;
+  }
+  .lure-type {
+    font-size: 9px;
+    color: var(--text-sub);
+    display: block;
+    margin-top: 1px;
+  }
+
+  /* Interactive Touch / Fallback Action Pad */
+  .action-pad-row {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .action-btn {
+    flex: 1;
+    height: 54px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    background: linear-gradient(180deg, rgba(20, 52, 76, 0.92), rgba(8, 24, 38, 0.96));
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    transition: transform 0.08s, background 0.12s;
+  }
+  .action-btn:active, .action-btn.pressed {
+    transform: scale(0.96);
+    background: linear-gradient(180deg, rgba(0, 229, 255, 0.35), rgba(0, 145, 180, 0.45));
+    border-color: var(--accent);
+  }
+  .action-btn span.sub {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-top: 1px;
+  }
+  .action-btn.reel-btn {
+    flex: 1.25;
+    border-color: rgba(255, 145, 0, 0.5);
+  }
+  .action-btn.reel-btn:active, .action-btn.reel-btn.pressed {
+    background: linear-gradient(180deg, rgba(255, 145, 0, 0.4), rgba(180, 90, 0, 0.5));
+    border-color: var(--accent-warm);
+  }
+
+  /* Modals (Start & Catch Result) */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(3, 10, 18, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.hidden {
+    display: none !important;
+    pointer-events: none !important;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 400px;
+    background: linear-gradient(160deg, #0c2236, #06121e);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 20px;
+    padding: 24px 20px;
+    text-align: center;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
+    pointer-events: auto;
+  }
+  .modal-title {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    background: linear-gradient(90deg, #fff, #00e5ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .modal-desc {
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.55;
+    margin-bottom: 16px;
+  }
+  .guide-list {
+    text-align: left;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .guide-list li {
+    list-style: none;
+    margin-bottom: 6px;
+    padding-left: 16px;
+    position: relative;
+  }
+  .guide-list li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: bold;
+  }
+  .primary-btn {
+    width: 100%;
+    padding: 15px 16px;
+    border-radius: 14px;
+    border: none;
+    background: linear-gradient(90deg, #00b8d4, #00e5ff);
+    color: #03151e;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 229, 255, 0.4);
+    transition: transform 0.1s;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  .primary-btn:active {
+    transform: scale(0.97);
+  }
+
+  /* Catch Stats */
+  .catch-size {
+    font-size: 40px;
+    font-weight: 900;
+    color: #ffd54f;
+    text-shadow: 0 2px 14px rgba(255, 213, 79, 0.45);
+    margin: 6px 0 2px;
+  }
+  .catch-weight {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  .catch-rank {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 20px;
+    background: rgba(255, 213, 79, 0.18);
+    border: 1px solid #ffd54f;
+    color: #ffd54f;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- Tension Gauge (Fight Phase) -->
+<div id="tension-container">
+  <span class="tension-label">LINE TENSION</span>
+  <div class="tension-track">
+    <div class="tension-zone-danger-top"></div>
+    <div class="tension-zone-sweet"></div>
+    <div class="tension-zone-slack"></div>
+    <div id="tension-bar"></div>
+  </div>
+</div>
+
+<!-- Center Alert Banner -->
+<div id="alert-banner">
+  <div class="alert-main" id="alert-main-text">FISH ON!</div>
+  <div class="alert-sub" id="alert-sub-text">スマホを傾けていなせ！</div>
+</div>
+
+<!-- Main UI HUD -->
+<div id="ui-layer">
+  <div class="top-hud">
+    <div class="hud-card" style="max-width: 58%;">
+      <span class="phase-badge" id="phase-badge">READY</span>
+      <div class="phase-title" id="phase-title">キャスト準備完了</div>
+      <div class="phase-sub" id="phase-sub">スマホを振り下ろすか長押しキャスト</div>
+    </div>
+
+    <div class="top-right-controls">
+      <div class="sonar-box">
+        <span class="sonar-label">LIVE SONAR</span>
+        <canvas id="sonarCanvas" width="148" height="102"></canvas>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-mini" id="btn-calibrate" type="button" title="現在の角度を基準にする">📐 水平補正</button>
+        <button class="btn-mini" id="btn-sound" type="button">🔊 ON</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-hud">
+    <!-- Lure Selection (Ready Phase) -->
+    <div class="lure-selector" id="lure-selector">
+      <div class="lure-btn active" data-lure="minnow">
+        <span class="lure-name">ジャークミノー</span>
+        <span class="lure-type">中層・ジャーク誘い</span>
+      </div>
+      <div class="lure-btn" data-lure="popper">
+        <span class="lure-name">ポッパー</span>
+        <span class="lure-type">水面・ポーズ＆ポップ</span>
+      </div>
+      <div class="lure-btn" data-lure="worm">
+        <span class="lure-name">ネコリグワーム</span>
+        <span class="lure-type">ボトム・シェイク</span>
+      </div>
+      <div class="lure-btn" data-lure="spinner">
+        <span class="lure-name">スピナーベイト</span>
+        <span class="lure-type">巻物・フラッシング</span>
+      </div>
+    </div>
+
+    <!-- Telemetry -->
+    <div class="telemetry-bar">
+      <div class="tele-item">
+        <span class="tele-label">飛距離 / 残糸</span>
+        <span class="tele-val" id="val-dist">0.0 m</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">ルアー深度</span>
+        <span class="tele-val" id="val-depth">0.0 m</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">誘いアピール</span>
+        <span class="tele-val" id="val-appeal" style="color:var(--accent);">0 %</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">釣果記録</span>
+        <span class="tele-val" id="val-count">0 匹</span>
+      </div>
+    </div>
+
+    <!-- Touch & Motion Hybrid Controls -->
+    <div class="action-pad-row">
+      <button class="action-btn" id="btn-rod-action" type="button">
+        <span id="btn-rod-label">キャスト / サミング</span>
+        <span class="sub" id="btn-rod-sub">押して振り下ろす・離して投げる</span>
+      </button>
+      <button class="action-btn reel-btn" id="btn-reel" type="button">
+        <span id="btn-reel-label">リール巻取り</span>
+        <span class="sub" id="btn-reel-sub">長押し / タップで巻く</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Start Modal -->
