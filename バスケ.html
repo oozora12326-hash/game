@@ -1,73 +1,479 @@
-<!-- ... existing code ... -->
-    /* キャンバスがコンテナいっぱいに広がるように設定 */
-    canvas {
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>シビア・フリースローバスケット（スマホ振り専用）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060913;
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    }
+
+    canvas#game-canvas {
       display: block;
       width: 100%;
       height: 100%;
-      min-height: 220px;
     }
 
-    /* フィードバックポップアップアニメーション */
-<!-- ... existing code ... -->
-    <!-- メインゲームコンテナ -->
-    <div id="app-root" class="relative w-full h-full flex flex-col justify-between overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-amber-950/30">
+    @keyframes floatUpFade {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 10px) scale(0.86);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -6px) scale(1.04);
+      }
+      78% {
+        opacity: 1;
+        transform: translate(-50%, -24px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -40px) scale(0.94);
+      }
+    }
 
-      <!-- 物理・描画キャンバス（最背面・常にフルサイズ表示） -->
-      <canvas id="game-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
+    .feedback-anim {
+      animation: floatUpFade 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
 
-      <!-- 上部HUD（スコア・ストリーク・モード・残り/タイマー） -->
-      <header class="relative z-10 w-full px-3 pt-2.5 sm:px-6 sm:pt-3.5 flex flex-col gap-1.5 pointer-events-none">
-<!-- ... existing code ... -->
-            <span>振加速度: <b id="dbg-accel" class="text-amber-300">0.0</b></span>
-            <span>傾きγ/β: <b id="dbg-tilt" class="text-sky-300">0° / 0°</b></span>
-            <span id="dbg-shake-status" class="text-slate-400">待機中</span>
+    @keyframes courtImpactShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      20% { transform: translate3d(-4px, 3px, 0); }
+      40% { transform: translate3d(4px, -3px, 0); }
+      60% { transform: translate3d(-3px, -2px, 0); }
+      80% { transform: translate3d(3px, 2px, 0); }
+    }
+
+    .shake-active {
+      animation: courtImpactShake 0.24s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-root" class="relative w-full h-full flex flex-col justify-between overflow-hidden bg-slate-950">
+    <!-- 2.5D コート・ゴール・選手・ボール描画キャンバス -->
+    <canvas id="game-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
+
+    <!-- 上部HUD（スコア・連続メイク・ベスト・残り/タイマー・操作ボタン・モード選択） -->
+    <header class="relative z-10 w-full px-3 pt-2.5 sm:px-6 sm:pt-3.5 flex flex-col gap-1.5 pointer-events-none">
+      <div class="w-full max-w-4xl mx-auto flex items-center justify-between gap-2">
+        <!-- スコア群 -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 bg-slate-900/80 backdrop-blur-md border border-white/10 rounded-2xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-xl">
+          <div class="px-1.5">
+            <div class="text-[10px] uppercase tracking-wider text-amber-300/90 font-bold">SCORE</div>
+            <div id="hud-score" class="text-lg sm:text-2xl font-black text-white leading-tight tabular-nums">0</div>
+          </div>
+          <div class="h-7 w-px bg-white/10"></div>
+          <div class="px-1.5">
+            <div class="text-[10px] uppercase tracking-wider text-emerald-300/90 font-bold">STREAK</div>
+            <div id="hud-streak" class="text-lg sm:text-2xl font-black text-emerald-300 leading-tight tabular-nums">0</div>
+          </div>
+          <div class="h-7 w-px bg-white/10"></div>
+          <div class="px-1.5">
+            <div class="text-[10px] uppercase tracking-wider text-sky-300/90 font-bold">BEST</div>
+            <div id="hud-best" class="text-lg sm:text-2xl font-black text-sky-300 leading-tight tabular-nums">0</div>
           </div>
         </div>
 
-        <!-- 振り専用センサー案内＆PC検証用センサーテスト -->
-        <div class="w-full max-w-md bg-slate-900/80 backdrop-blur-sm border border-amber-400/25 rounded-xl px-3 py-2 text-[11px] sm:text-xs text-slate-200 leading-snug pointer-events-auto flex items-center justify-between gap-2">
-          <div>
-            <span class="font-bold text-amber-300">スマホ振り専用:</span>
-            振ると選手がシュートモーションを開始し、手首のスナップでボールを放ちます！
-          </div>
+        <!-- 残り球数 / 残り時間 -->
+        <div class="bg-slate-900/80 backdrop-blur-md border border-white/10 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-xl text-center min-w-[76px]">
+          <div id="hud-status-label" class="text-[10px] uppercase tracking-wider text-slate-300 font-bold">Balls Left</div>
+          <div id="hud-status-value" class="text-lg sm:text-2xl font-black text-amber-400 leading-tight tabular-nums">10</div>
+        </div>
+
+        <!-- センサー許可・ミュート・リセット -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           <button
-            id="btn-sim-shake"
+            id="btn-sensor"
             type="button"
-            class="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/15 text-amber-300 font-bold text-[10px] cursor-pointer transition"
-            title="センサー未搭載PC等での振り動作シミュレーション"
+            class="flex items-center gap-1.5 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 active:scale-95 border border-amber-400/50 text-amber-200 text-xs font-bold shadow-lg transition cursor-pointer"
+            title="スマホの加速度・傾きセンサーを有効化"
           >
-            振りテスト
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="6" y="2" width="12" height="20" rx="2" />
+              <path d="M2 9v6M22 9v6M11 18h2" stroke-linecap="round" />
+            </svg>
+            <span id="sensor-btn-text">センサー許可</span>
+          </button>
+
+          <button
+            id="btn-sound"
+            type="button"
+            class="p-2 sm:p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 border border-white/10 text-slate-200 shadow-lg transition cursor-pointer"
+            aria-label="効果音切り替え"
+            title="効果音オン/オフ"
+          >
+            <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke-linecap="round" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke-linecap="round" />
+            </svg>
+            <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <line x1="23" y1="9" x2="17" y2="15" stroke-linecap="round" />
+              <line x1="17" y1="9" x2="23" y2="15" stroke-linecap="round" />
+            </svg>
+          </button>
+
+          <button
+            id="btn-restart"
+            type="button"
+            class="p-2 sm:p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 border border-white/10 text-slate-200 shadow-lg transition cursor-pointer"
+            aria-label="ゲームリセット"
+            title="リセット"
+          >
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
           </button>
         </div>
-      </footer>
+      </div>
 
-      <!-- ゲーム終了オーバーレイモーダル -->
-<!-- ... existing code ... -->
-    // -----------------------------
-    // 2. ゲーム状態とシビア設定定数（正面ゴール＆三人称コート＆選手シュートモーション）
-    // -----------------------------
-    const sound = new SoundEngine();
-    const BEST_KEY = 'severe_bball_best_v3';
+      <!-- モード選択バー -->
+      <div class="w-full max-w-4xl mx-auto flex flex-wrap items-center justify-center sm:justify-start gap-1.5 pointer-events-auto">
+        <button type="button" data-mode="10balls" class="mode-btn px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer bg-amber-500 text-slate-950 border-amber-300 shadow">
+          10球一本勝負
+        </button>
+        <button type="button" data-mode="30sec" class="mode-btn px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer bg-slate-900/80 text-slate-300 border-white/10 hover:border-white/25">
+          30秒タイムアタック
+        </button>
+        <button type="button" data-mode="moving" class="mode-btn px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer bg-slate-900/80 text-slate-300 border-white/10 hover:border-white/25">
+          動くゴール (10球)
+        </button>
+        <button type="button" data-mode="endless" class="mode-btn px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer bg-slate-900/80 text-slate-300 border-white/10 hover:border-white/25">
+          エンドレス
+        </button>
+      </div>
+
+      <!-- ステータス通知バナー -->
+      <div id="status-banner" class="hidden w-full max-w-xl mx-auto text-center text-xs font-semibold px-3 py-1 rounded-full bg-slate-900/85 border border-white/10 text-amber-300 pointer-events-auto"></div>
+    </header>
+
+    <!-- フィードバックポップアップレイヤー -->
+    <div id="feedback-layer" class="pointer-events-none absolute inset-0 z-20 overflow-hidden"></div>
+
+    <!-- 下部メーター＆スマホ振り専用コントロール -->
+    <footer class="relative z-10 w-full px-3 pb-2.5 sm:px-6 sm:pb-4 flex flex-col items-center gap-1.5 pointer-events-none">
+      <div class="w-full max-w-md bg-slate-950/85 backdrop-blur-md border border-white/10 rounded-2xl px-3.5 py-2.5 shadow-2xl pointer-events-auto">
+        <!-- パワーメーター（70%付近の極狭スイートスポット） -->
+        <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+          <span class="text-amber-300 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+            シュートパワー（スイートスポット70%極狭！）
+          </span>
+          <span id="power-readout" class="font-mono text-amber-200 tabular-nums">0.0%</span>
+        </div>
+
+        <div class="relative h-3.5 w-full rounded-full bg-slate-800 overflow-hidden border border-white/10">
+          <div class="absolute inset-0 bg-gradient-to-r from-sky-600/75 via-amber-500/75 to-rose-600/80"></div>
+          <div
+            id="sweet-spot-marker"
+            class="absolute top-0 bottom-0 bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.95)] border-x border-white/80"
+            style="left: 66.8%; width: 6.4%;"
+          ></div>
+          <div
+            id="power-needle"
+            class="absolute top-0 bottom-0 left-0 bg-white/35 transition-[width] duration-75"
+            style="width: 0%;"
+          ></div>
+        </div>
+
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-medium">
+          <span>WEAK（手前落ち）</span>
+          <span class="text-emerald-300 font-bold">JUST幅わずか6.4%</span>
+          <span>STRONG（奥オーバー）</span>
+        </div>
+
+        <!-- 左右ズレ（横方向エイム）メーター -->
+        <div class="mt-2.5 pt-2 border-t border-white/10">
+          <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+            <span class="text-sky-300">左右のズレ（横方向エイム）</span>
+            <span id="aim-readout" class="font-mono text-emerald-300 tabular-nums">CENTER (0px)</span>
+          </div>
+
+          <div class="relative h-3 w-full rounded-full bg-slate-800 overflow-hidden border border-white/10">
+            <div class="absolute inset-0 bg-gradient-to-r from-rose-600/65 via-emerald-500/35 to-amber-500/65"></div>
+            <div
+              class="absolute top-0 bottom-0 bg-emerald-400/30 border-x border-emerald-300/70"
+              style="left: 39%; width: 22%;"
+            ></div>
+            <div
+              id="aim-needle"
+              class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.95)] border-2 border-slate-950 transition-[left] duration-75"
+              style="left: 50%;"
+            ></div>
+          </div>
+
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-medium">
+            <span>← LEFT（左ズレ）</span>
+            <span class="text-emerald-300 font-bold">CENTER</span>
+            <span>RIGHT（右ズレ）→</span>
+          </div>
+        </div>
+
+        <!-- センサー数値＆状態 -->
+        <div class="mt-2 pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-300">
+          <span>振加速度: <b id="dbg-accel" class="text-amber-300">0.0 m/s²</b></span>
+          <span>傾きγ/β: <b id="dbg-tilt" class="text-sky-300">0° / 0°</b></span>
+          <span id="dbg-shake-status" class="text-slate-400">待機中</span>
+        </div>
+      </div>
+
+      <!-- スマホ振り専用案内＆PC/WebView検証用「振りテスト」ボタン -->
+      <div class="w-full max-w-md bg-slate-900/85 backdrop-blur-sm border border-amber-400/25 rounded-xl px-3 py-2 text-[11px] sm:text-xs text-slate-200 leading-snug pointer-events-auto flex items-center justify-between gap-2">
+        <div>
+          <span class="font-bold text-amber-300">スマホ振り専用:</span>
+          振ると選手がシュートモーションを開始し、手首のスナップでボールを放ちます！
+        </div>
+        <button
+          id="btn-sim-shake"
+          type="button"
+          class="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/15 text-amber-300 font-bold text-[11px] cursor-pointer transition"
+        >
+          振りテスト
+        </button>
+      </div>
+    </footer>
+
+    <!-- ゲーム終了モーダル -->
+    <div id="gameover-modal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-slate-900 border border-white/15 rounded-3xl p-6 text-center shadow-2xl">
+        <div id="modal-mode-label" class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">10球一本勝負</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white mb-4">FINISH!</h2>
+
+        <div class="grid grid-cols-3 gap-2.5 mb-5">
+          <div class="bg-slate-800/90 rounded-2xl p-3 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-bold">SCORE</div>
+            <div id="modal-score" class="text-xl sm:text-2xl font-black text-amber-300 mt-0.5 tabular-nums">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-2xl p-3 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-bold">BEST</div>
+            <div id="modal-best" class="text-xl sm:text-2xl font-black text-sky-300 mt-0.5 tabular-nums">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-2xl p-3 border border-white/5">
+            <div class="text-[10px] text-slate-400 font-bold">ACCURACY</div>
+            <div id="modal-accuracy" class="text-xl sm:text-2xl font-black text-emerald-300 mt-0.5 tabular-nums">0%</div>
+          </div>
+        </div>
+
+        <button
+          id="btn-play-again"
+          type="button"
+          class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-98 text-slate-950 font-black text-sm shadow-lg transition cursor-pointer"
+        >
+          もう一度プレイする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 1. Web Audio API 効果音エンジン
+     * 投球スナップ・床/ボードバウンド・リング金属音・ネットスウィッシュ・終了ブザーを生成
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (!this.muted) {
+          this.ensureContext();
+        }
+        return this.muted;
+      }
+
+      playThrow(power = 0.7) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const baseFreq = 150 + power * 180;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.9, now + 0.14);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      playBounce(intensity = 0.7, isRim = false) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const vol = Math.max(0.03, Math.min(0.32, intensity * 0.28));
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        if (isRim) {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(195, now + 0.12);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.13);
+        }
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      playScore(isSwish = false) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // ネット擦れ音（ホワイトノイズフィルタ）
+        const bufferSize = Math.floor(ctx.sampleRate * 0.22);
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(isSwish ? 2400 : 1650, now);
+        filter.Q.value = 1.8;
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.22, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(now);
+
+        // メイク和音
+        const notes = isSwish ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + idx * 0.055;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.14, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.28);
+        });
+      }
+
+      playMiss() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(118, now + 0.22);
+
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playBuzzer() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(135, now);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.56);
+      }
+    }
 
     /**
-     * パワー正規化スケール（0.0 〜 1.0）におけるシビアなスイートスポット定義
-     * - 適正中心は 0.70 (70%)
-     * - JUST判定は ±0.032（幅わずか 6.4%）
-     * - 左右ズレ（aimNorm: -1.0 〜 +1.0）の許容範囲は ±0.22 程度
+     * 2. ゲーム状態とシビア設定定数
      */
+    const sound = new SoundEngine();
+    const BEST_KEY = 'severe_bball_shake_only_best_v1';
+
     const POWER_CONFIG = {
       sweetCenter: 0.70,
       justHalfWidth: 0.032,
       nearHalfWidth: 0.075,
-      aimDeadzone: 0.035,
+      aimDeadzone: 0.04,
       aimGoodLimit: 0.22,
       minPower: 0.08,
       maxPower: 1.0
     };
 
-    /**
-     * スプリングメッシュ型ネット（正面リング下部に吊り下げられた多点メッシュ）
-     */
     function createNetMesh(rimCenterX, rimY, rimRadiusX) {
       const rows = 5;
       const cols = 8;
@@ -77,14 +483,14 @@
       for (let r = 0; r <= rows; r++) {
         const rowNodes = [];
         const v = r / rows;
-        const radiusScale = 1 - v * 0.25;
+        const radiusScale = 1 - v * 0.24;
         const yBase = rimY + v * netDepthY;
         for (let c = 0; c < cols; c++) {
           const theta = (c / cols) * Math.PI * 2;
           const rx = rimRadiusX * radiusScale;
-          const ry = rimRadiusX * 0.28 * radiusScale;
+          const ry = rimRadiusX * 0.26 * radiusScale;
           const x = rimCenterX + Math.cos(theta) * rx;
-          const y = yBase + Math.sin(theta) * ry * (1 - v * 0.4);
+          const y = yBase + Math.sin(theta) * ry * (1 - v * 0.45);
           rowNodes.push({
             x,
             y,
@@ -113,31 +519,30 @@
       sensorEnabled: false,
       lastShakeTime: 0,
       currentAccelMag: 0,
-      tiltGamma: 0, // 左右傾き（deg）
-      tiltBeta: 0,  // 前後傾き（deg）
+      tiltGamma: 0,
+      tiltBeta: 0,
       aimOffsetX: 0,
       aimNorm: 0,
-      keyAimDir: 0,
       currentPowerPreview: 0,
       lastShotPower: 0,
       lastShotAimNorm: 0,
-      // 三人称視点のバスケ選手シュートモーション状態
-      // phase: 'idle' | 'windup' | 'release' | 'follow'
+      // 三人称バスケ選手シュートモーション: 'idle' -> 'windup' -> 'release' -> 'follow'
       player: {
         phase: 'idle',
         phaseTime: 0,
-        releaseDuration: 0.24, // 振り検出〜ボールリリースまでのモーション時間
-        followDuration: 0.42,  // リリース後〜着地・フォロースルー時間
+        windupDuration: 0.14,
+        releaseDuration: 0.16,
+        followDuration: 0.36,
         pendingPower: 0.70,
         pendingAimNorm: 0,
         hasReleasedBall: false,
-        crouchAmount: 0,       // 0..1 膝・腰の沈み込み
-        jumpHeight: 0,         // ジャンプ浮き上がり量（px）
-        armExtension: 0,       // 0..1 シュート腕の伸ばし具合
-        wristSnap: 0,          // 手首スナップ角度
-        bodyLeanX: 0           // 左右エイムに応じた体幹の傾き
+        crouchAmount: 0,
+        jumpHeight: 0,
+        armExtension: 0,
+        wristSnap: 0,
+        bodyLeanX: 0
       },
-      // 正面ゴール座標（2.5D奥行き z: 0=手前選手位置, 1.0=ゴールリング平面）
+      // 正面ゴール座標（z: 0.0=手前選手側, 1.0=ゴールリング平面）
       hoop: {
         x: 0,
         baseX: 0,
@@ -147,14 +552,14 @@
         rimRadiusY: 12,
         rimThickness: 6,
         boardWidth: 138,
-        boardHeight: 88,
-        boardOffsetY: -54,
+        boardHeight: 86,
+        boardOffsetY: -52,
         movePhase: 0,
         net: null,
         swishFlash: 0,
         rimShake: 0
       },
-      // ボール状態（x, yは画面座標, zは奥行き 0.0〜1.35）
+      // ボール状態
       ball: {
         x: 0,
         y: 0,
@@ -162,13 +567,12 @@
         vx: 0,
         vy: 0,
         vz: 0,
-        baseRadius: 22,
-        radius: 22,
+        baseRadius: 21,
+        radius: 21,
         rotation: 0,
         vRot: 0,
         inFlight: false,
         scoredThisShot: false,
-        passedTopPlane: false,
         passedThroughRim: false,
         hitRim: false,
         hitBoard: false,
@@ -178,7 +582,7 @@
       particles: []
     };
 
-    // DOM要素参照
+    // DOM参照
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
     const appRoot = document.getElementById('app-root');
@@ -212,17 +616,17 @@
     const btnPlayAgain = document.getElementById('btn-play-again');
     const modeButtons = document.querySelectorAll('.mode-btn');
 
-    // -----------------------------
-    // 3. UI 同期・バナー・フィードバック演出
-    // -----------------------------
+    /**
+     * 3. UI同期・フィードバック表示
+     */
     function showBanner(msg, tone = 'info') {
       statusBanner.textContent = msg;
       statusBanner.classList.remove('hidden', 'text-emerald-300', 'text-amber-300', 'text-rose-300', 'text-slate-300');
-      const colorClass =
+      const toneClass =
         tone === 'success' ? 'text-emerald-300' :
         tone === 'warn' ? 'text-amber-300' :
         tone === 'error' ? 'text-rose-300' : 'text-slate-300';
-      statusBanner.classList.add(colorClass);
+      statusBanner.classList.add(toneClass);
     }
 
     function updateHUD() {
@@ -259,10 +663,10 @@
         aimReadout.textContent = `CENTER (${pxDiff >= 0 ? '+' : ''}${pxDiff}px)`;
         aimReadout.className = 'font-mono text-emerald-300 tabular-nums';
       } else if (clampedAim < 0) {
-        aimReadout.textContent = `← 左ズレ ${Math.abs(pxDiff)}px`;
+        aimReadout.textContent = `← LEFT ${Math.abs(pxDiff)}px`;
         aimReadout.className = 'font-mono text-sky-300 tabular-nums';
       } else {
-        aimReadout.textContent = `右ズレ ${Math.abs(pxDiff)}px →`;
+        aimReadout.textContent = `RIGHT ${Math.abs(pxDiff)}px →`;
         aimReadout.className = 'font-mono text-amber-300 tabular-nums';
       }
 
@@ -270,7 +674,7 @@
       dbgTilt.textContent = `${Math.round(state.tiltGamma)}° / ${Math.round(state.tiltBeta)}°`;
     }
 
-    function spawnFeedback(text, subText = '', colorType = 'neutral', xRatio = 0.5, yRatio = 0.42) {
+    function spawnFeedback(text, subText = '', colorType = 'neutral', xRatio = 0.5, yRatio = 0.36) {
       const el = document.createElement('div');
       const colorMap = {
         just: 'text-emerald-300 drop-shadow-[0_4px_18px_rgba(52,211,153,0.85)]',
@@ -280,7 +684,7 @@
       };
       el.className = `feedback-anim absolute text-center whitespace-nowrap ${colorMap[colorType] || colorMap.neutral}`;
       el.style.left = `${Math.min(82, Math.max(18, xRatio * 100))}%`;
-      el.style.top = `${Math.min(72, Math.max(22, yRatio * 100))}%`;
+      el.style.top = `${Math.min(68, Math.max(20, yRatio * 100))}%`;
 
       el.innerHTML = `
         <div class="text-2xl sm:text-4xl font-black tracking-tight">${text}</div>
@@ -290,7 +694,7 @@
 
       setTimeout(() => {
         el.remove();
-      }, 1200);
+      }, 1150);
     }
 
     function triggerCourtShake() {
@@ -299,16 +703,16 @@
       appRoot.classList.add('shake-active');
     }
 
-    function spawnParticles(x, y, count = 18, palette = ['#fbbf24', '#34d399', '#fb7185', '#38bdf8']) {
+    function spawnParticles(x, y, count = 20, palette = ['#34d399', '#fbbf24', '#38bdf8', '#ffffff']) {
       for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-        const speed = 110 + Math.random() * 240;
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const speed = 100 + Math.random() * 230;
         state.particles.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 60,
-          radius: 3 + Math.random() * 4.5,
+          vy: Math.sin(angle) * speed - 55,
+          radius: 3 + Math.random() * 4,
           color: palette[i % palette.length],
           alpha: 1,
           life: 0.55 + Math.random() * 0.35
@@ -316,15 +720,12 @@
       }
     }
 
-    // -----------------------------
-    // 4. レイアウト計算＆ボール/選手リセット
-    // -----------------------------
-    function getPlayerAnchor(w = canvas.clientWidth, h = canvas.clientHeight) {
-      const safeW = Math.max(320, w);
-      const safeH = Math.max(420, h);
-      const x = safeW * 0.5 + state.aimOffsetX * 0.65;
-      // 画面下部のHUDと重なりすぎず、三人称視点で全身が見える位置に配置
-      const y = Math.min(safeH - 135, Math.max(safeH * 0.68, 280));
+    /**
+     * 4. レイアウト計算＆リセット
+     */
+    function getPlayerAnchor(w, h) {
+      const x = w * 0.5 + state.aimOffsetX * 0.6;
+      const y = Math.min(h - 210, Math.max(h * 0.63, 300));
       return { x, y };
     }
 
@@ -338,30 +739,28 @@
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 正面ゴール配置：コート奥上部に確実に表示
       const isCompact = w < 640;
       state.hoop.rimRadiusX = isCompact ? 42 : 52;
       state.hoop.rimRadiusY = isCompact ? 11 : 14;
-      state.hoop.boardWidth = isCompact ? 124 : 154;
-      state.hoop.boardHeight = isCompact ? 76 : 94;
+      state.hoop.boardWidth = isCompact ? 124 : 152;
+      state.hoop.boardHeight = isCompact ? 76 : 92;
       state.hoop.boardOffsetY = isCompact ? -48 : -58;
       state.hoop.baseX = w * 0.5;
-      state.hoop.baseY = Math.max(150, Math.min(h * 0.29, 255));
+      state.hoop.baseY = Math.max(155, Math.min(h * 0.28, 250));
       state.hoop.x = state.hoop.baseX;
       state.hoop.y = state.hoop.baseY;
       state.hoop.net = createNetMesh(state.hoop.x, state.hoop.y, state.hoop.rimRadiusX);
 
-      // 手前ボールサイズと初期位置（選手の手元付近）
       state.ball.baseRadius = isCompact ? 20 : 24;
       if (!state.ball.inFlight && state.player.phase === 'idle') {
         resetBallPosition(w, h);
       }
     }
 
-    function resetBallPosition(w = canvas.clientWidth, h = canvas.clientHeight) {
+    function resetBallPosition(w, h) {
       const anchor = getPlayerAnchor(w, h);
       state.ball.x = anchor.x + 12;
-      state.ball.y = anchor.y - 54;
+      state.ball.y = anchor.y - 52;
       state.ball.z = 0.0;
       state.ball.vx = 0;
       state.ball.vy = 0;
@@ -371,7 +770,6 @@
       state.ball.vRot = 0;
       state.ball.inFlight = false;
       state.ball.scoredThisShot = false;
-      state.ball.passedTopPlane = false;
       state.ball.passedThroughRim = false;
       state.ball.hitRim = false;
       state.ball.hitBoard = false;
@@ -389,13 +787,8 @@
       state.player.wristSnap = 0;
     }
 
-    // -----------------------------
-    // 5. 振り検出後のシュートモーション開始＆2.5D弾道放出
-    // -----------------------------
     /**
-     * スマホを振ったときに呼ばれるエントリポイント。
-     * まず三人称のバスケ選手がシュートモーション（タメ→ジャンプ＆腕伸ばし→手首スナップ）を開始し、
-     * リリースタイミングでボールをゴールへ向かって放つ。
+     * 5. スマホ振り専用シュートモーション＆2.5D弾道放出
      */
     function triggerShakeShoot(rawPower, aimNormInput = state.aimNorm) {
       if (state.ball.inFlight || state.player.phase !== 'idle' || state.isGameOver) return;
@@ -403,7 +796,7 @@
       const power = Math.max(POWER_CONFIG.minPower, Math.min(POWER_CONFIG.maxPower, rawPower));
       const aimNorm = Math.max(-1.0, Math.min(1.0, aimNormInput));
 
-      state.player.phase = 'release';
+      state.player.phase = 'windup';
       state.player.phaseTime = 0;
       state.player.hasReleasedBall = false;
       state.player.pendingPower = power;
@@ -424,10 +817,9 @@
       state.lastShotAimNorm = aimNorm;
       state.totalShots += 1;
 
-      const w = Math.max(320, canvas.clientWidth);
+      const w = Math.max(320, canvas.clientWidth || window.innerWidth || 390);
       const gScreen = 1080;
 
-      // 選手のリリース手元位置から弾道スタート
       state.ball.x = releasePos ? releasePos.x : state.ball.x;
       state.ball.y = releasePos ? releasePos.y : state.ball.y;
       state.ball.z = 0.05;
@@ -435,19 +827,15 @@
       const hoopX = state.hoop.x;
       const hoopY = state.hoop.y;
 
-      // 左右ズレをゴール平面上の横方向オフセット（px）へ変換
-      const lateralDeviationPx = aimNorm * (state.hoop.rimRadiusX * 1.45);
+      const lateralDeviationPx = aimNorm * (state.hoop.rimRadiusX * 1.48);
       const targetX = hoopX + lateralDeviationPx;
 
-      // 飛行時間 T（奥行き z: 0.05 -> 1.0 に到達する基準時間）
       const flightTime = 0.78;
       const vzBase = 0.95 / flightTime;
-
-      // ちょうど z = 1.0 でリング高さ hoopY に届く基準初速度 vyBase
       const vyBase = (hoopY - state.ball.y - 0.5 * gScreen * flightTime * flightTime) / flightTime;
 
       const delta = power - POWER_CONFIG.sweetCenter;
-      const liftScale = 1.0 + delta * 0.54;
+      const liftScale = 1.0 + delta * 0.56;
 
       state.ball.vx = ((targetX - state.ball.x) / flightTime) * (1.0 + delta * 0.16);
       state.ball.vy = vyBase * liftScale;
@@ -455,36 +843,39 @@
       state.ball.vRot = (state.ball.vx >= 0 ? 1 : -1) * (6 + power * 7) + aimNorm * 4;
       state.ball.inFlight = true;
       state.ball.scoredThisShot = false;
-      state.ball.passedTopPlane = false;
       state.ball.passedThroughRim = false;
       state.ball.hitRim = false;
       state.ball.hitBoard = false;
       state.ball.trail = [];
       state.ball.settledTimer = 0;
 
-      // フィードバック表示
       const absDelta = Math.abs(delta);
       const absAim = Math.abs(aimNorm);
       const aimTag =
         absAim <= POWER_CONFIG.aimDeadzone ? '狙いドンピシャ' :
-        aimNorm < 0 ? `左へズレ(${Math.round(aimNorm * 100)}%)` :
-        `右へズレ(+${Math.round(aimNorm * 100)}%)`;
+        aimNorm < 0 ? `左ズレ(${Math.round(aimNorm * 100)}%)` :
+        `右ズレ(+${Math.round(aimNorm * 100)}%)`;
 
       if (absDelta <= POWER_CONFIG.justHalfWidth && absAim <= POWER_CONFIG.aimGoodLimit) {
-        spawnFeedback('JUST SHOOT!', `${aimTag}・スイートスポット！`, 'just', state.ball.x / w, 0.52);
+        spawnFeedback('JUST SHOOT!', `${aimTag}・70%スイートスポット！`, 'just', state.ball.x / w, 0.50);
       } else if (absAim > POWER_CONFIG.aimGoodLimit) {
-        const dirLabel = aimNorm < 0 ? 'LEFT MISS' : 'RIGHT MISS';
-        spawnFeedback(dirLabel, `左右のズレが大きすぎます（${aimTag}）`, aimNorm < 0 ? 'weak' : 'strong', state.ball.x / w, 0.52);
+        spawnFeedback(
+          aimNorm < 0 ? 'LEFT DEVIATION' : 'RIGHT DEVIATION',
+          `左右ズレが大きすぎます（${aimTag}）`,
+          aimNorm < 0 ? 'weak' : 'strong',
+          state.ball.x / w,
+          0.50
+        );
       } else if (delta < 0) {
-        spawnFeedback(absDelta <= POWER_CONFIG.nearHalfWidth ? 'SLIGHT WEAK' : 'TOO WEAK', `${aimTag}・パワー不足`, 'weak', state.ball.x / w, 0.52);
+        spawnFeedback(absDelta <= POWER_CONFIG.nearHalfWidth ? 'SLIGHT WEAK' : 'TOO WEAK', `${aimTag}・パワー不足`, 'weak', state.ball.x / w, 0.50);
       } else {
-        spawnFeedback(absDelta <= POWER_CONFIG.nearHalfWidth ? 'SLIGHT STRONG' : 'TOO STRONG', `${aimTag}・パワー過多`, 'strong', state.ball.x / w, 0.52);
+        spawnFeedback(absDelta <= POWER_CONFIG.nearHalfWidth ? 'SLIGHT STRONG' : 'TOO STRONG', `${aimTag}・パワー過多`, 'strong', state.ball.x / w, 0.50);
       }
     }
 
-    // -----------------------------
-    // 6. 選手モーション＆2.5D物理＆スプリングネット更新
-    // -----------------------------
+    /**
+     * 6. 選手モーション・スプリングネット・2.5D物理更新
+     */
     function updatePlayerMotion(dt, w, h) {
       const p = state.player;
       p.bodyLeanX += (state.aimNorm * 0.45 - p.bodyLeanX) * Math.min(1, dt * 12);
@@ -502,19 +893,32 @@
 
       p.phaseTime += dt;
 
-      if (p.phase === 'release') {
-        const t = Math.min(1, p.phaseTime / p.releaseDuration);
-        // 前半で沈み込み→後半でジャンプ＆腕を上方へ伸ばす
-        p.crouchAmount = t < 0.35 ? t / 0.35 : Math.max(0, 1 - (t - 0.35) / 0.45);
-        const jumpCurve = t > 0.25 ? Math.sin(((t - 0.25) / 0.75) * Math.PI * 0.75) : 0;
-        p.jumpHeight = jumpCurve * (16 + p.pendingPower * 16);
-        p.armExtension = t > 0.2 ? Math.min(1, (t - 0.2) / 0.75) : 0;
-        p.wristSnap = t > 0.65 ? (t - 0.65) / 0.35 : 0;
+      if (p.phase === 'windup') {
+        const t = Math.min(1, p.phaseTime / p.windupDuration);
+        p.crouchAmount = t;
+        p.jumpHeight = 0;
+        p.armExtension = 0;
+        p.wristSnap = 0;
 
-        // ボールを選手の手元位置に追従させる
         const anchor = getPlayerAnchor(w, h);
-        const handX = anchor.x + p.bodyLeanX * 28 + (1 - p.armExtension) * 10 + p.pendingAimNorm * 14;
-        const handY = anchor.y - p.jumpHeight + p.crouchAmount * 14 - (52 + p.armExtension * 46);
+        state.ball.x = anchor.x + p.bodyLeanX * 22 + 8;
+        state.ball.y = anchor.y + p.crouchAmount * 14 - 46;
+        state.ball.z = 0.03;
+
+        if (t >= 1) {
+          p.phase = 'release';
+          p.phaseTime = 0;
+        }
+      } else if (p.phase === 'release') {
+        const t = Math.min(1, p.phaseTime / p.releaseDuration);
+        p.crouchAmount = Math.max(0, 1 - t * 1.2);
+        p.jumpHeight = Math.sin(t * Math.PI * 0.75) * (16 + p.pendingPower * 16);
+        p.armExtension = t;
+        p.wristSnap = t > 0.6 ? (t - 0.6) / 0.4 : 0;
+
+        const anchor = getPlayerAnchor(w, h);
+        const handX = anchor.x + p.bodyLeanX * 28 + (1 - p.armExtension) * 10 + p.pendingAimNorm * 12;
+        const handY = anchor.y - p.jumpHeight + p.crouchAmount * 12 - (50 + p.armExtension * 46);
         state.ball.x = handX;
         state.ball.y = handY;
         state.ball.z = 0.04;
@@ -528,7 +932,7 @@
         }
       } else if (p.phase === 'follow') {
         const t = Math.min(1, p.phaseTime / p.followDuration);
-        p.crouchAmount = Math.min(0.4, t * 0.45);
+        p.crouchAmount = Math.min(0.35, t * 0.4);
         p.jumpHeight = Math.max(0, (1 - t) * 14);
         p.armExtension = Math.max(0.25, 1 - t * 0.7);
         p.wristSnap = Math.max(0, 1 - t * 1.4);
@@ -587,11 +991,10 @@
       const h = Math.max(420, canvas.clientHeight || window.innerHeight || 720);
       const gScreen = 1080;
 
-      // 動くゴールモードの更新
       if (state.mode === 'moving') {
         state.hoop.movePhase += dt * 1.55;
-        const moveRangeX = Math.min(105, w * 0.21);
-        const moveRangeY = 16;
+        const moveRangeX = Math.min(100, w * 0.2);
+        const moveRangeY = 14;
         const prevX = state.hoop.x;
         const prevY = state.hoop.y;
         state.hoop.x = state.hoop.baseX + Math.sin(state.hoop.movePhase) * moveRangeX;
@@ -620,13 +1023,6 @@
         state.hoop.rimShake = Math.max(0, state.hoop.rimShake - dt * 4.5);
       }
 
-      // 左右矢印キーによる左右エイム調整（投球は振り専用）
-      if (!state.ball.inFlight && state.player.phase === 'idle' && !state.isGameOver && state.keyAimDir !== 0) {
-        state.aimNorm = Math.max(-1, Math.min(1, state.aimNorm + state.keyAimDir * dt * 1.15));
-        state.aimOffsetX = state.aimNorm * 115;
-        updateHUD();
-      }
-
       if (!state.ball.inFlight && state.player.phase === 'idle' && !state.isGameOver && state.currentPowerPreview > 0) {
         state.currentPowerPreview = Math.max(0, state.currentPowerPreview - dt * 0.45);
         updateHUD();
@@ -635,7 +1031,6 @@
       updatePlayerMotion(dt, w, h);
       updateNetMesh(dt);
 
-      // パーティクル更新
       for (let i = state.particles.length - 1; i >= 0; i--) {
         const p = state.particles[i];
         p.x += p.vx * dt;
@@ -648,18 +1043,17 @@
         }
       }
 
-      // ボール飛行中の2.5D物理演算
       if (state.ball.inFlight) {
         const subSteps = 6;
         const subDt = dt / subSteps;
         const b = state.ball;
 
-        b.trail.push({ x: b.x, y: b.y, z: b.z, radius: b.radius, alpha: 0.45 });
-        if (b.trail.length > 15) {
+        b.trail.push({ x: b.x, y: b.y, z: b.z, radius: b.radius, alpha: 0.4 });
+        if (b.trail.length > 14) {
           b.trail.shift();
         }
         b.trail.forEach((t, idx) => {
-          t.alpha = ((idx + 1) / b.trail.length) * 0.36;
+          t.alpha = ((idx + 1) / b.trail.length) * 0.34;
         });
 
         const hoopX = state.hoop.x;
@@ -712,7 +1106,6 @@
 
             const insideEllipse = (dx * dx) / (rx * rx) + ((b.y - hoopY) * (b.y - hoopY)) / (ry * ry * 1.65) <= 0.88;
             if (prevY <= hoopY + 4 && b.y > hoopY + 2 && b.vy > 0 && insideEllipse) {
-              b.passedTopPlane = true;
               b.passedThroughRim = true;
             }
           }
@@ -735,7 +1128,7 @@
           }
         }
 
-        const floorY = h - 78;
+        const floorY = h - 180;
         if (b.y + b.radius > floorY) {
           b.y = floorY - b.radius;
           if (Math.abs(b.vy) > 130) {
@@ -754,7 +1147,7 @@
         }
 
         const outOfBounds = b.x < -90 || b.x > w + 90 || b.y > h + 90 || b.z > 1.55;
-        if (outOfBounds || b.settledTimer > 0.42) {
+        if (outOfBounds || b.settledTimer > 0.4) {
           finishShotTurn();
         }
       }
@@ -789,21 +1182,20 @@
       spawnParticles(
         state.hoop.x,
         state.hoop.y + 10,
-        isSwish ? 32 : 20,
+        isSwish ? 30 : 18,
         isSwish ? ['#34d399', '#fbbf24', '#38bdf8', '#ffffff'] : ['#fbbf24', '#fb923c', '#34d399']
       );
 
       sound.playScore(isSwish);
 
       const label = isSwish ? `SWISH!! +${points + streakBonus}` : `GOAL IN! +${points + streakBonus}`;
-      const sub = state.streak > 1 ? `${state.streak}連続メイク！` : (isSwish ? 'ネットを揺らす完璧なスウィッシュ！' : 'リングを通過！');
-      spawnFeedback(label, sub, 'just', state.hoop.x / Math.max(320, canvas.clientWidth), 0.25);
+      const sub = state.streak > 1 ? `${state.streak}連続メイク！` : (isSwish ? 'ネットが揺れる完璧なスウィッシュ！' : 'リング通過！');
+      spawnFeedback(label, sub, 'just', state.hoop.x / Math.max(320, canvas.clientWidth), 0.24);
 
       updateHUD();
     }
 
     function finishShotTurn() {
-      const w = Math.max(320, canvas.clientWidth);
       const wasScored = state.ball.scoredThisShot;
 
       if (!wasScored) {
@@ -816,19 +1208,19 @@
         if (Math.abs(aim) > POWER_CONFIG.aimGoodLimit) {
           spawnFeedback(
             aim < 0 ? 'WIDE LEFT!' : 'WIDE RIGHT!',
-            aim < 0 ? '左へ大きくズレてゴール横を通過' : '右へ大きくズレてゴール横を通過',
+            aim < 0 ? '左へ大きくズレた' : '右へ大きくズレた',
             aim < 0 ? 'weak' : 'strong',
             0.5,
-            0.35
+            0.34
           );
         } else if (state.ball.hitBoard) {
-          spawnFeedback('BACKBOARD!', '強すぎてバックボードに弾かれた…', 'strong', 0.5, 0.34);
+          spawnFeedback('BACKBOARD!', '強すぎてバックボードに弾かれた', 'strong', 0.5, 0.32);
         } else if (delta < -POWER_CONFIG.justHalfWidth) {
-          spawnFeedback('SHORT / WEAK', 'パワーが足りず手前に落ちた', 'weak', 0.5, 0.48);
+          spawnFeedback('SHORT / WEAK', 'パワー不足で手前落ち', 'weak', 0.5, 0.44);
         } else if (delta > POWER_CONFIG.justHalfWidth) {
-          spawnFeedback('LONG / STRONG', 'パワーが強すぎて奥へ抜けた', 'strong', 0.5, 0.33);
+          spawnFeedback('LONG / STRONG', 'パワー過多で奥オーバー', 'strong', 0.5, 0.32);
         } else {
-          spawnFeedback('RIM OUT!', 'リングに弾かれてしまった…', 'neutral', 0.5, 0.33);
+          spawnFeedback('RIM OUT!', 'リングに弾かれた…', 'neutral', 0.5, 0.32);
         }
       }
 
@@ -844,62 +1236,55 @@
       }
 
       resetPlayerMotion();
-      resetBallPosition(w, Math.max(420, canvas.clientHeight));
+      resetBallPosition(Math.max(320, canvas.clientWidth), Math.max(420, canvas.clientHeight));
     }
 
-    // -----------------------------
-    // 7. リアル描画（三人称コート・正面ゴール・スプリングネット・バスケ選手・ボール）
-    // -----------------------------
+    /**
+     * 7. 三人称視点コート・正面ゴール＆スプリングネット・選手・ボール描画
+     */
     function drawCourtAndBackdrop(w, h) {
-      // アリーナ背景グラデーション
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-      skyGrad.addColorStop(0, '#070b16');
-      skyGrad.addColorStop(0.55, '#111a31');
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.55);
+      skyGrad.addColorStop(0, '#050811');
+      skyGrad.addColorStop(0.55, '#0f172a');
       skyGrad.addColorStop(1, '#1e293b');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // アリーナ観客席・照明の遠景シルエット
-      const horizonY = Math.max(125, state.hoop.y - 88);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      ctx.fillRect(0, horizonY - 46, w, 46);
+      const horizonY = Math.max(122, state.hoop.y - 84);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.fillRect(0, horizonY - 42, w, 42);
 
-      // 上部スポットライトの柔らかな光柱
-      const spotGrad = ctx.createRadialGradient(state.hoop.x, horizonY - 30, 12, state.hoop.x, state.hoop.y + 40, w * 0.58);
+      const spotGrad = ctx.createRadialGradient(state.hoop.x, horizonY - 24, 10, state.hoop.x, state.hoop.y + 30, w * 0.55);
       spotGrad.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
-      spotGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.05)');
+      spotGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.05)');
       spotGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
       ctx.fillStyle = spotGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // 三人称視点のハードウッドコート床（奥：horizonY 〜 手前：h）
-      const floorTopY = horizonY;
-      const floorBottomY = h;
-      const courtGrad = ctx.createLinearGradient(0, floorTopY, 0, floorBottomY);
-      courtGrad.addColorStop(0, '#7c4720');
-      courtGrad.addColorStop(0.45, '#a8642d');
-      courtGrad.addColorStop(1, '#c87d3b');
+      // ハードウッド床
+      const courtGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+      courtGrad.addColorStop(0, '#78441e');
+      courtGrad.addColorStop(0.45, '#a4612b');
+      courtGrad.addColorStop(1, '#c47938');
       ctx.fillStyle = courtGrad;
-      ctx.fillRect(0, floorTopY, w, floorBottomY - floorTopY);
+      ctx.fillRect(0, horizonY, w, h - horizonY);
 
-      // フローリング木目ライン（遠近法で中央へ収束）
-      ctx.strokeStyle = 'rgba(58, 28, 8, 0.24)';
+      // 遠近木目ライン
+      ctx.strokeStyle = 'rgba(54, 26, 7, 0.22)';
       ctx.lineWidth = 1;
-      const plankCount = 18;
-      for (let i = 0; i <= plankCount; i++) {
-        const ratio = i / plankCount;
+      for (let i = 0; i <= 18; i++) {
+        const ratio = i / 18;
         const topX = w * 0.5 + (ratio - 0.5) * w * 0.44;
-        const botX = w * 0.5 + (ratio - 0.5) * w * 1.25;
+        const botX = w * 0.5 + (ratio - 0.5) * w * 1.24;
         ctx.beginPath();
-        ctx.moveTo(topX, floorTopY);
-        ctx.lineTo(botX, floorBottomY);
+        ctx.moveTo(topX, horizonY);
+        ctx.lineTo(botX, h);
         ctx.stroke();
       }
 
-      // 横方向の板目ライン
       for (let row = 1; row <= 8; row++) {
         const t = Math.pow(row / 8, 1.35);
-        const y = floorTopY + t * (floorBottomY - floorTopY);
+        const y = horizonY + t * (h - horizonY);
         ctx.strokeStyle = 'rgba(42, 19, 5, 0.14)';
         ctx.beginPath();
         ctx.moveTo(0, y);
@@ -907,14 +1292,13 @@
         ctx.stroke();
       }
 
-      // コートライン描画（ペイントエリア/キー・フリースロー円・3Pアーク）
+      // コートライン（ペイント・フリースロー・3Pライン）
       const hoopX = state.hoop.x;
-      const keyTopY = floorTopY + 12;
-      const keyBotY = floorTopY + (floorBottomY - floorTopY) * 0.62;
+      const keyTopY = horizonY + 12;
+      const keyBotY = horizonY + (h - horizonY) * 0.58;
       const keyTopHalfW = state.hoop.boardWidth * 0.56;
       const keyBotHalfW = w * 0.24;
 
-      // ペイントエリア（キー）塗りつぶし
       ctx.fillStyle = 'rgba(180, 68, 30, 0.34)';
       ctx.beginPath();
       ctx.moveTo(hoopX - keyTopHalfW, keyTopY);
@@ -924,45 +1308,31 @@
       ctx.closePath();
       ctx.fill();
 
-      // 白ライン共通スタイル
       ctx.strokeStyle = 'rgba(255, 250, 240, 0.72)';
       ctx.lineWidth = 2.2;
-
-      // ペイント枠
       ctx.stroke();
 
-      // フリースローライン（手前線）
       ctx.beginPath();
       ctx.moveTo(hoopX - keyBotHalfW, keyBotY);
       ctx.lineTo(hoopX + keyBotHalfW, keyBotY);
       ctx.stroke();
 
-      // フリースローサークル（楕円）
       ctx.beginPath();
-      ctx.ellipse(hoopX, keyBotY, keyBotHalfW, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(hoopX, keyBotY, keyBotHalfW, 15, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 3ポイントライン（大きな弧）
       ctx.beginPath();
-      ctx.ellipse(hoopX, keyTopY + 18, Math.min(w * 0.44, 225), (floorBottomY - floorTopY) * 0.56, 0, 0.14 * Math.PI, 0.86 * Math.PI);
+      ctx.ellipse(hoopX, keyTopY + 18, Math.min(w * 0.44, 220), (h - horizonY) * 0.54, 0, 0.14 * Math.PI, 0.86 * Math.PI);
       ctx.stroke();
 
-      // ゴール下フロアのターゲット投影マーカー＆左右ズレガイド線
+      // 左右ズレの狙いライン
+      const aimTargetX = hoopX + state.aimNorm * (state.hoop.rimRadiusX * 1.48);
       ctx.save();
-      ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
-      ctx.setLineDash([5, 5]);
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(hoopX, state.hoop.y + 18);
-      ctx.lineTo(hoopX, floorBottomY - 24);
-      ctx.stroke();
-
-      // 現在の左右ズレ狙いライン
-      const aimTargetX = hoopX + state.aimNorm * (state.hoop.rimRadiusX * 1.45);
       ctx.strokeStyle = Math.abs(state.aimNorm) <= POWER_CONFIG.aimGoodLimit
         ? 'rgba(52, 211, 153, 0.65)'
         : 'rgba(251, 191, 36, 0.65)';
       ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(state.ball.x, state.ball.y);
       ctx.lineTo(aimTargetX, state.hoop.y);
@@ -983,13 +1353,11 @@
       const boardTop = boardCenterY - h.boardHeight * 0.5;
 
       if (backPass) {
-        // ゴール支柱（ポール）
         ctx.fillStyle = '#334155';
-        ctx.fillRect(hx - 7, boardTop - 42, 14, 44);
+        ctx.fillRect(hx - 7, boardTop - 40, 14, 42);
         ctx.fillStyle = '#1e293b';
-        ctx.fillRect(hx - 11, boardTop - 48, 22, 8);
+        ctx.fillRect(hx - 11, boardTop - 46, 22, 8);
 
-        // バックボード本体（半透明アクリル＋ホワイトフレーム）
         ctx.save();
         const glassGrad = ctx.createLinearGradient(boardLeft, boardTop, boardLeft + h.boardWidth, boardTop + h.boardHeight);
         glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
@@ -1002,26 +1370,22 @@
         ctx.lineWidth = 3.5;
         ctx.strokeRect(boardLeft, boardTop, h.boardWidth, h.boardHeight);
 
-        // シューターズスクエア（リング上の赤枠）
         const sqW = rx * 1.15;
         const sqH = h.boardHeight * 0.38;
         ctx.strokeStyle = '#ef4444';
         ctx.lineWidth = 2.4;
         ctx.strokeRect(hx - sqW * 0.5, hy - sqH - 6, sqW, sqH);
 
-        // バックボードからリングへのブラケット
         ctx.fillStyle = '#64748b';
         ctx.fillRect(hx - 14, hy - 5, 28, 7);
         ctx.restore();
 
-        // リング奥側半円
         ctx.strokeStyle = '#ea580c';
         ctx.lineWidth = h.rimThickness * 0.85;
         ctx.beginPath();
         ctx.ellipse(hx, hy, rx, ry, 0, Math.PI, Math.PI * 2);
         ctx.stroke();
 
-        // スプリングメッシュネット描画
         const net = h.net;
         if (net) {
           ctx.save();
@@ -1038,7 +1402,6 @@
               const n01 = net.nodes[r + 1][c];
               const n11 = net.nodes[r + 1][nextC];
 
-              // 斜めメッシュ交差編み
               ctx.beginPath();
               ctx.moveTo(n00.x, n00.y);
               ctx.lineTo(n11.x, n11.y);
@@ -1053,7 +1416,6 @@
           ctx.restore();
         }
       } else {
-        // リング手前側半円（ボールとの前後重なりを自然にするため前面パスで描画）
         const rimGrad = ctx.createLinearGradient(hx - rx, hy, hx + rx, hy);
         rimGrad.addColorStop(0, '#c2410c');
         rimGrad.addColorStop(0.5, h.swishFlash > 0.1 ? '#fde047' : '#f97316');
@@ -1068,9 +1430,6 @@
       }
     }
 
-    /**
-     * 三人称視点のバスケ選手（背中〜斜め後ろ視点でゴール方向を向く）を描画
-     */
     function drawThirdPersonPlayer(w, h) {
       const anchor = getPlayerAnchor(w, h);
       const p = state.player;
@@ -1088,14 +1447,12 @@
 
       ctx.save();
 
-      // 床の接地影（ジャンプ中は小さく薄くなる）
       const shadowScale = Math.max(0.45, 1 - jumpY / 70);
       ctx.fillStyle = `rgba(15, 23, 42, ${0.42 * shadowScale})`;
       ctx.beginPath();
       ctx.ellipse(anchor.x, footY + 4, 34 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 脚（左脚・右脚）
       const kneeSpread = 14 + p.crouchAmount * 6;
       const footLift = jumpY > 2 ? 6 : 0;
 
@@ -1104,28 +1461,24 @@
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // 左脚
       ctx.beginPath();
       ctx.moveTo(centerX - 10, hipY);
       ctx.lineTo(centerX - kneeSpread, (hipY + footY) * 0.5 + crouchY * 0.3);
       ctx.lineTo(centerX - 13, footY - footLift);
       ctx.stroke();
 
-      // 右脚
       ctx.beginPath();
       ctx.moveTo(centerX + 10, hipY);
       ctx.lineTo(centerX + kneeSpread, (hipY + footY) * 0.5 + crouchY * 0.3);
       ctx.lineTo(centerX + 13, footY - footLift);
       ctx.stroke();
 
-      // バッシュ（シューズ）
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
       ctx.ellipse(centerX - 13, footY - footLift + 1, 8, 4.5, 0, 0, Math.PI * 2);
       ctx.ellipse(centerX + 13, footY - footLift + 1, 8, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // ショーツ（バスケパンツ）
       const shortsGrad = ctx.createLinearGradient(centerX - 20, hipY - 12, centerX + 20, hipY + 12);
       shortsGrad.addColorStop(0, '#ea580c');
       shortsGrad.addColorStop(1, '#c2410c');
@@ -1138,7 +1491,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // ユニフォーム上衣（背中〜肩）
       const jerseyGrad = ctx.createLinearGradient(centerX - 22, shoulderY, centerX + 22, hipY - 8);
       jerseyGrad.addColorStop(0, '#f97316');
       jerseyGrad.addColorStop(1, '#ea580c');
@@ -1151,20 +1503,18 @@
       ctx.closePath();
       ctx.fill();
 
-      // 背番号「23」
       ctx.fillStyle = '#fffbeb';
       ctx.font = '900 12px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('23', centerX, (shoulderY + hipY - 8) * 0.5 + 1);
 
-      // サポート腕（左手）
       const leftElbowX = centerX - 24 + leanX * 0.3;
       const leftElbowY = shoulderY + 14 - p.armExtension * 18;
       const leftHandX = centerX - 12 + leanX * 0.5;
       const leftHandY = shoulderY + 2 - p.armExtension * 34;
 
-      ctx.strokeStyle = '#fDBA74';
+      ctx.strokeStyle = '#fdba74';
       ctx.lineWidth = 8;
       ctx.beginPath();
       ctx.moveTo(centerX - 18, shoulderY + 4);
@@ -1172,7 +1522,6 @@
       ctx.lineTo(leftHandX, leftHandY);
       ctx.stroke();
 
-      // シューティング腕（右手・シュートモーションで高く伸び手首スナップ）
       const rightShoulderX = centerX + 18;
       const rightShoulderY = shoulderY + 4;
       const rightElbowX = centerX + 24 + leanX * 0.4;
@@ -1188,13 +1537,11 @@
       ctx.lineTo(rightHandX, rightHandY);
       ctx.stroke();
 
-      // 頭部（後ろ姿＋ヘッドバンド）
       ctx.fillStyle = '#fed7aa';
       ctx.beginPath();
       ctx.arc(headX, headY, 15, 0, Math.PI * 2);
       ctx.fill();
 
-      // 髪・ヘッドバンド
       ctx.fillStyle = '#1e293b';
       ctx.beginPath();
       ctx.arc(headX, headY - 2, 15.2, Math.PI * 0.92, Math.PI * 2.08);
@@ -1207,7 +1554,6 @@
     }
 
     function drawBasketball(b) {
-      // 軌跡トレイル
       for (const t of b.trail) {
         ctx.save();
         ctx.fillStyle = `rgba(251, 146, 60, ${t.alpha * 0.55})`;
@@ -1277,7 +1623,6 @@
       drawCourtAndBackdrop(w, h);
       drawFrontHoopAndNet(true);
 
-      // 奥行き z に応じた描画順（z < 1.0 ならボール手前、z >= 1.0 ならゴール奥側）
       if (state.ball.z < 1.0) {
         drawBasketball(state.ball);
         drawFrontHoopAndNet(false);
@@ -1291,9 +1636,9 @@
       drawParticles();
     }
 
-    // -----------------------------
-    // 8. ゲームモード管理＆終了処理
-    // -----------------------------
+    /**
+     * 8. ゲームモード管理＆終了処理
+     */
     function setMode(newMode) {
       state.mode = newMode;
       modeButtons.forEach((btn) => {
@@ -1329,11 +1674,12 @@
     function endGame() {
       state.isGameOver = true;
       resetPlayerMotion();
+      sound.playBuzzer();
 
       const modeNames = {
         '10balls': '10球一本勝負',
         '30sec': '30秒タイムアタック',
-        'moving': '動くゴール(10球)',
+        'moving': '動くゴール (10球)',
         'endless': 'エンドレス'
       };
       const accuracy = state.totalShots > 0 ? Math.round((state.madeShots / state.totalShots) * 100) : 0;
@@ -1345,9 +1691,9 @@
       gameoverModal.classList.remove('hidden');
     }
 
-    // -----------------------------
-    // 9. 入力操作（スマホ振り＆左右傾き検出専用）
-    // -----------------------------
+    /**
+     * 9. スマホ振り専用センサー入力（DeviceMotionEvent / DeviceOrientationEvent）
+     */
     function handleDeviceMotion(event) {
       const acc = event.acceleration || event.accelerationIncludingGravity;
       if (!acc) return;
@@ -1377,7 +1723,6 @@
         state.aimOffsetX = state.aimNorm * 115;
       }
 
-      // 一定以上の「振る」モーションでシュートモーション開始（しきい値 9.5m/s^2、クールダウン 550ms）
       const shakeThreshold = 9.5;
       const now = performance.now();
       if (magnitude >= shakeThreshold && now - state.lastShakeTime > 550) {
@@ -1445,10 +1790,10 @@
           enableMotionListener();
           showBanner('センサー有効！スマホを振ると選手がシュートモーションを開始します。', 'success');
         } else {
-          showBanner('センサー許可が必要です。「センサー許可」ボタンを押して有効化してください。', 'warn');
+          showBanner('センサー許可が必要です。「センサー許可」ボタンを押してください。', 'warn');
         }
       } catch (err) {
-        showBanner('加速度センサーを利用できません。対応スマホで「センサー許可」をお試しください。', 'warn');
+        showBanner('加速度センサーを利用できません。「振りテスト」でも動作確認できます。', 'warn');
       }
     }
 
@@ -1462,11 +1807,9 @@
       btnSensor.classList.add('bg-emerald-500/25', 'text-emerald-200', 'border-emerald-400/60');
     }
 
-    // PC等で加速度センサーを振れない環境向けの「振りテスト」ボタン
     btnSimShake.addEventListener('click', () => {
       sound.ensureContext();
       if (state.isGameOver || state.ball.inFlight || state.player.phase !== 'idle') return;
-      // スイートスポット付近（0.64〜0.76）を中心にランダムな振りパワーをテスト
       const simPower = POWER_CONFIG.sweetCenter + (Math.random() - 0.5) * 0.13;
       state.currentAccelMag = 14 + simPower * 16;
       dbgShakeStatus.textContent = 'TEST SHAKE!';
@@ -1476,23 +1819,6 @@
         dbgShakeStatus.className = 'text-slate-400';
       }, 550);
       triggerShakeShoot(simPower, state.aimNorm);
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'ArrowLeft') {
-        e.preventDefault();
-        state.keyAimDir = -1;
-      } else if (e.code === 'ArrowRight') {
-        e.preventDefault();
-        state.keyAimDir = 1;
-      }
-    });
-
-    window.addEventListener('keyup', (e) => {
-      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
-        e.preventDefault();
-        state.keyAimDir = 0;
-      }
     });
 
     btnSensor.addEventListener('click', requestSensorPermission);
@@ -1526,9 +1852,9 @@
       enableMotionListener();
     }
 
-    // -----------------------------
-    // 10. メインループ
-    // -----------------------------
+    /**
+     * 10. メインアニメーションループ
+     */
     let lastTimestamp = performance.now();
 
     function gameLoop(now) {
@@ -1552,7 +1878,6 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // 初期化実行
     resizeCanvas();
     updateHUD();
     requestAnimationFrame(gameLoop);
