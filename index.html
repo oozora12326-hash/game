@@ -80,6 +80,9 @@
     .game-card:active {
       transform: scale(0.97);
     }
+    .game-card.fishing {
+      border-left: 6px solid #0ea5e9;
+    }
     .game-card.pinball {
       border-left: 6px solid #f59e0b;
     }
@@ -113,6 +116,9 @@
       justify-content: center;
       font-size: 1.65rem;
       flex-shrink: 0;
+    }
+    .fishing .badge {
+      background: linear-gradient(135deg, #0ea5e9, #0369a1);
     }
     .pinball .badge {
       background: linear-gradient(135deg, #f59e0b, #d97706);
@@ -167,6 +173,15 @@
     </header>
 
     <main class="game-list">
+      <a href="./釣り.html" class="game-card fishing">
+        <div class="badge">🐟</div>
+        <div class="info">
+          <h2>釣り</h2>
+          <p>タイミングを合わせて大物を釣り上げよう！</p>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+
       <a href="./ピンボール.html" class="game-card pinball">
         <div class="badge">🎯</div>
         <div class="info">
